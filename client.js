@@ -47,20 +47,21 @@ window.__ModuleLoader__.load({
 .msd-search{font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));background:var(--dsw-alias-bg-inset,rgba(128,128,128,.07));color:inherit;outline:none;width:160px;transition:border-color .12s}
 .msd-search:focus{border-color:#1a73e8;width:200px}
 
-/* urgency banner */
-.msd-banner{display:flex;align-items:center;gap:10px;padding:5px 16px;font-size:12px;flex-shrink:0;flex-wrap:wrap;background:rgba(220,38,38,.06);border-bottom:1px solid rgba(220,38,38,.15)}
-.msd-banner:empty{display:none}
-.msd-banner-item{display:flex;align-items:center;gap:5px;cursor:pointer;padding:2px 7px;border-radius:5px;user-select:none;transition:background .1s}
-.msd-banner-item:hover{background:rgba(220,38,38,.08)}
-.msd-banner-item.active{background:rgba(128,128,128,.16);font-weight:600}
-.msd-banner-dot{width:7px;height:7px;border-radius:50%}
-.msd-banner-dot.red{background:#dc2626}
-.msd-banner-dot.amber{background:#d97706}
-.msd-banner-dot.blue{background:#2563eb}
-
 /* filter bar */
 .msd-filterbar{display:flex;align-items:center;gap:5px;padding:4px 16px;flex-shrink:0;flex-wrap:wrap;min-height:28px}
 .msd-filterbar:empty{display:none}
+.msd-topfilters{display:flex;align-items:center;gap:12px;padding:6px 16px 4px;flex-shrink:0;flex-wrap:wrap;min-width:0}
+.msd-tag-filter{display:flex;align-items:center;gap:5px;flex:1 1 320px;min-width:0;flex-wrap:wrap}
+.msd-deadline-filter{display:flex;align-items:center;gap:4px;flex:0 1 auto;min-width:0;flex-wrap:wrap;padding:3px 8px;border-radius:8px;border:1px solid rgba(217,119,6,.18);background:rgba(217,119,6,.055);color:#b45309}
+.msd-deadline-filter .msd-filter-label{color:inherit;opacity:.85}
+.msd-deadline-filter .msd-date-input{width:108px;padding:2px 6px;font-size:11px;border-color:rgba(217,119,6,.24);background:rgba(217,119,6,.04);color:inherit}
+.msd-deadline-filter .msd-date-input:focus{border-color:#d97706}
+.msd-chip.warm{color:inherit;border-color:rgba(217,119,6,.24);background:transparent}
+.msd-chip.warm:hover{border-color:rgba(217,119,6,.55);color:inherit}
+.msd-chip.warm.active{background:#d97706;border-color:#d97706;color:#fff}
+.msd-chip-count{font-size:9.5px;opacity:.78;margin-left:4px;font-variant-numeric:tabular-nums}
+.msd-filter-empty{font-size:10.5px;color:var(--dsw-alias-label-secondary,gray);opacity:.65;white-space:nowrap}
+body[data-ds-dark-theme] .msd-deadline-filter{color:#f59e0b}
 .msd-filter-label{font-size:10.5px;color:var(--dsw-alias-label-secondary,gray);white-space:nowrap}
 .msd-chip{font-size:11px;padding:2px 8px;border-radius:999px;cursor:pointer;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.25));background:transparent;color:var(--dsw-alias-label-secondary,gray);transition:all .1s;user-select:none}
 .msd-chip:hover{border-color:var(--dsw-alias-border-l3,rgba(128,128,128,.5));color:inherit}
@@ -365,6 +366,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const d = new Date(dateStr + 'T00:00:00')
       d.setDate(d.getDate() + n)
       return localDateStr(d)
+    }
+    function monthRange(today) {
+      const start = today.slice(0, 8) + '01'
+      const end = addDays(addDays(start, 32).slice(0, 8) + '01', -1)
+      return { start, end }
     }
 
     const COL_WIDTH_KEY = 'dsh-msd-col-widths-v1'
@@ -1114,35 +1120,6 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           )
     }
 
-    // ── Urgency Banner ─────────────────────────────────────────────────────
-    function UrgencyBanner({ rows, today, activeKind, onFilter }) {
-      const items = useMemo(() => {
-        const out = []
-        const overdue = rows.filter(m => m.due && m.due < today && !isClosedStatus(m.status))
-        if (overdue.length) out.push({ kind: 'overdue', dot: 'red', text: `${overdue.length} 篇已逾期` })
-        const rvOv = rows.filter(m => m.reviewer_overdue > 0 && !isClosedStatus(m.status))
-        if (rvOv.length) out.push({ kind: 'reviewer', dot: 'amber', text: `${rvOv.reduce((n, m) => n + m.reviewer_overdue, 0)} 位审稿人逾期` })
-        const wStr = addDays(today, 7)
-        const upcoming = rows.filter(m => m.due && m.due >= today && m.due <= wStr && !isClosedStatus(m.status))
-        if (upcoming.length) out.push({ kind: 'week', dot: 'blue', text: `${upcoming.length} 篇 7 天内截止` })
-        return out
-      }, [rows, today])
-      if (!items.length) return null
-      function toggle(kind) { onFilter?.(kind) }
-      return h('div', { className: 'msd-banner' },
-        ...items.map((it, i) =>
-          h('span', {
-            key: i,
-            className: `msd-banner-item${activeKind === it.kind ? ' active' : ''}`,
-            role: 'button', tabIndex: 0,
-            title: activeKind === it.kind ? '再次点击取消该筛选' : '点击筛选这一组稿件',
-            onClick: () => toggle(it.kind),
-            onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(it.kind) } },
-          },
-            h('span', { className: `msd-banner-dot ${it.dot}` }),
-            it.text)))
-    }
-
     // ── Status manager modal ────────────────────────────────────────────────
     function StatusModal({ onClose, onSaved, rows }) {
       const [entries, setEntries] = useState(null)
@@ -1359,23 +1336,25 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         setActiveFilters(prev => prev.includes(chip) ? prev.filter(x => x !== chip) : [...prev, chip])
       }
 
-      const bannerActiveKind = rvOverdueOnly && !quickFilter && !dateFrom && !dateTo
-        ? 'reviewer'
-        : (!rvOverdueOnly && (quickFilter === 'overdue' || quickFilter === 'week') ? quickFilter : null)
+      const deadlineCounts = useMemo(() => {
+        const activeRows = st.rows.filter(m => !isClosedStatus(m.status))
+        const month = monthRange(today)
+        return {
+          overdue: activeRows.filter(m => m.due && m.due < today).length,
+          week: activeRows.filter(m => m.due && m.due >= today && m.due <= addDays(today, 7)).length,
+          month: activeRows.filter(m => m.due && m.due >= month.start && m.due <= month.end).length,
+          reviewer: st.rows.filter(m => (m.reviewer_overdue ?? 0) > 0 && !isClosedStatus(m.status)).length,
+        }
+      }, [st.rows, today])
 
-      function applyBannerFilter(kind) {
-        setDropError(null)
-        if (bannerActiveKind === kind) {
-          setQuickFilter(null); setDateFrom(''); setDateTo(''); setRvOverdueOnly(false)
-          return
-        }
-        if (kind === 'overdue') {
-          setQuickFilter('overdue'); setDateFrom(''); setDateTo(addDays(today, -1)); setRvOverdueOnly(false)
-        } else if (kind === 'reviewer') {
-          setQuickFilter(null); setDateFrom(''); setDateTo(''); setRvOverdueOnly(true)
-        } else if (kind === 'week') {
-          setQuickFilter('week'); setDateFrom(today); setDateTo(addDays(today, 7)); setRvOverdueOnly(false)
-        }
+      function deadlineChip(label, active, count, title, onClick) {
+        return h('span', {
+          className: `msd-chip warm${active ? ' active' : ''}`,
+          title,
+          role: 'button', tabIndex: 0,
+          onClick,
+          onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } },
+        }, label, count > 0 && h('span', { className: 'msd-chip-count' }, String(count)))
       }
 
       async function handleDrop(targetStatus) {
@@ -1434,51 +1413,51 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         dropError && h('div', { className: 'msd-errbar' }, dropError),
         syncMsg && h('div', { className: syncTone === 'err' ? 'msd-errbar' : syncTone === 'warn' ? 'msd-warnbar' : 'msd-okbar' }, syncMsg),
 
-        // date / reviewer-overdue query bar
-        h('div', { className: 'msd-filterbar' },
-          h('span', { className: 'msd-filter-label' }, '截止日期'),
-          h('input', { className: 'msd-date-input', type: 'date', value: dateFrom, onChange: e => { setQuickFilter(null); setDateFrom(e.target.value) }, 'aria-label': '起始截止日期' }),
-          h('span', { className: 'msd-filter-label' }, '至'),
-          h('input', { className: 'msd-date-input', type: 'date', value: dateTo, onChange: e => { setQuickFilter(null); setDateTo(e.target.value) }, 'aria-label': '结束截止日期' }),
-          h('span', {
-            className: `msd-chip${quickFilter === 'overdue' ? ' active' : ''}`,
-            title: '截止日期早于今天，且尚未录用/退稿',
-            role: 'button', tabIndex: 0,
-            onClick: () => { setQuickFilter('overdue'); setDateFrom(''); setDateTo(addDays(today, -1)) },
-            onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setQuickFilter('overdue'); setDateFrom(''); setDateTo(addDays(today, -1)) } },
-          }, '已逾期'),
-          h('span', {
-            className: `msd-chip${quickFilter === 'week' ? ' active' : ''}`,
-            title: '今天起 7 天内截止，且尚未录用/退稿',
-            role: 'button', tabIndex: 0,
-            onClick: () => { setQuickFilter('week'); setDateFrom(today); setDateTo(addDays(today, 7)) },
-            onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setQuickFilter('week'); setDateFrom(today); setDateTo(addDays(today, 7)) } },
-          }, '7天内'),
-          h('span', {
-            className: `msd-chip${quickFilter === 'month' ? ' active' : ''}`,
-            title: '本月内截止，且尚未录用/退稿',
-            role: 'button', tabIndex: 0,
-            onClick: () => { setQuickFilter('month'); setDateFrom(today.slice(0, 8) + '01'); setDateTo(addDays(addDays(today.slice(0, 8) + '01', 32).slice(0, 8) + '01', -1)) },
-            onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setQuickFilter('month'); setDateFrom(today.slice(0, 8) + '01'); setDateTo(addDays(addDays(today.slice(0, 8) + '01', 32).slice(0, 8) + '01', -1)) } },
-          }, '本月'),
-          h('span', { className: `msd-chip${rvOverdueOnly ? ' active' : ''}`, onClick: () => setRvOverdueOnly(v => !v), role: 'button', tabIndex: 0, onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setRvOverdueOnly(v => !v) } } }, '审稿人逾期'),
-          (dateFrom || dateTo || quickFilter) && h('span', { className: 'msd-chip', onClick: () => { setQuickFilter(null); setDateFrom(''); setDateTo('') }, style: { borderStyle: 'dashed' } }, '× 清除时间')),
-
-        !st.loading && !st.error && h(UrgencyBanner, {
-          rows: st.rows, today, activeKind: bannerActiveKind, onFilter: applyBannerFilter,
-        }),
-
-        allChips.length > 0 && h('div', { className: 'msd-filterbar' },
-          h('span', { className: 'msd-filter-label' }, '标签/期刊'),
-          ...allChips.map(chip =>
-            h('span', {
-              key: chip,
-              className: `msd-chip${activeFilters.includes(chip) ? ' active' : ''}`,
-              onClick: () => toggleFilter(chip),
-              role: 'button', tabIndex: 0,
-              onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFilter(chip) } },
-            }, chip)),
-          activeFilters.length > 0 && h('span', { className: 'msd-chip', onClick: () => setActiveFilters([]), style: { borderStyle: 'dashed' } }, '× 清除')),
+        // one compact row: tag filters on the left, deadline block on the right
+        h('div', { className: 'msd-topfilters' },
+          h('div', { className: 'msd-tag-filter' },
+            h('span', { className: 'msd-filter-label' }, '标签/期刊'),
+            ...allChips.map(chip =>
+              h('span', {
+                key: chip,
+                className: `msd-chip${activeFilters.includes(chip) ? ' active' : ''}`,
+                onClick: () => toggleFilter(chip),
+                role: 'button', tabIndex: 0,
+                onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFilter(chip) } },
+              }, chip)),
+            activeFilters.length > 0
+              ? h('span', { className: 'msd-chip', onClick: () => setActiveFilters([]), style: { borderStyle: 'dashed' } }, '× 清除标签')
+              : (allChips.length === 0 && h('span', { className: 'msd-filter-empty' }, '暂无标签/期刊'))),
+          h('div', { className: 'msd-deadline-filter', title: '截止日期与到期提醒' },
+            h('span', { className: 'msd-filter-label' }, '截止日期'),
+            h('input', {
+              className: 'msd-date-input', type: 'date', value: dateFrom,
+              onChange: e => { setQuickFilter(null); setDateFrom(e.target.value) },
+              'aria-label': '起始截止日期',
+            }),
+            h('span', { className: 'msd-filter-label' }, '至'),
+            h('input', {
+              className: 'msd-date-input', type: 'date', value: dateTo,
+              onChange: e => { setQuickFilter(null); setDateTo(e.target.value) },
+              'aria-label': '结束截止日期',
+            }),
+            deadlineChip('已逾期', quickFilter === 'overdue', deadlineCounts.overdue,
+              '截止日期早于今天，且尚未录用/退稿',
+              () => { setQuickFilter('overdue'); setDateFrom(''); setDateTo(addDays(today, -1)) }),
+            deadlineChip('7天内', quickFilter === 'week', deadlineCounts.week,
+              '今天起 7 天内截止，且尚未录用/退稿',
+              () => { setQuickFilter('week'); setDateFrom(today); setDateTo(addDays(today, 7)) }),
+            deadlineChip('本月', quickFilter === 'month', deadlineCounts.month,
+              '本月内截止，且尚未录用/退稿',
+              () => { const m = monthRange(today); setQuickFilter('month'); setDateFrom(m.start); setDateTo(m.end) }),
+            deadlineChip('审稿人逾期', rvOverdueOnly, deadlineCounts.reviewer,
+              '存在审稿人逾期的稿件',
+              () => setRvOverdueOnly(v => !v)),
+            (dateFrom || dateTo || quickFilter) && h('span', {
+              className: 'msd-chip warm',
+              onClick: () => { setQuickFilter(null); setDateFrom(''); setDateTo('') },
+              style: { borderStyle: 'dashed' },
+            }, '× 清除时间'))),
 
         st.loading && h('div', { style: { display: 'flex', gap: 10, padding: '8px 16px' } },
           ...Array(6).fill(null).map((_, i) =>

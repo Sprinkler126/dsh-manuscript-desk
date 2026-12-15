@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Merge the separate tag filter row, deadline filter row and urgency banner into one compact filter row with two blocks: tag/journal filters on the left and a smaller, warm-toned deadline block on the right.
+- Move overdue / 7-day / month / reviewer-overdue counts into their filter chips and remove the full-width urgency banner.
+- Keep the date range inputs and clear actions inline with the deadline chips.
+
 ## 1.12.1
 
 - Fix black-screen crash when a text field such as `category` is written as a numeric-looking value (e.g. `111`): keep numeric-looking YAML scalars as strings, quote them on write, and normalize string usage in the board client.

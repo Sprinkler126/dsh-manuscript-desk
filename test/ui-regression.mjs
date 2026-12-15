@@ -209,6 +209,11 @@ check('toolbar keeps new/sync/status/refresh controls',
   ['＋ 新建稿件', '📬 整理邮件', '🔄 同步邮件', '⚙ 状态', '↻ 刷新'].every(t => boardText.includes(t)))
 check('quick filters present', ['已逾期', '7天内', '本月', '审稿人逾期'].every(t => boardText.includes(t)))
 const css = styleEl.textContent
+check('tag and deadline filters share one compact row',
+  css.includes('.msd-topfilters{') && css.includes('.msd-tag-filter{') && css.includes('.msd-deadline-filter{'))
+check('deadline block uses compact warm styling',
+  css.includes('.msd-chip.warm{') && css.includes('.msd-deadline-filter .msd-date-input{') && css.includes('color:#f59e0b'))
+check('unused urgency banner removed', !src.includes('UrgencyBanner') && !src.includes('.msd-banner{'))
 check('root is width-constrained', css.includes('.msd-root{display:flex;flex-direction:column;height:100%;width:100%;max-width:100%;min-width:0'))
 check('board columns stretch to full height', css.includes('align-items:stretch') && /\.msd-col\{[^}]*height:100%/.test(css))
 check('columns have drag resize handle', css.includes('.msd-col-resizer{') && src.includes('beginResize') && src.includes('pointermove') && src.includes('resetColWidth'))
@@ -218,11 +223,6 @@ check('modal footer has styling', css.includes('.msd-modal-footer{'))
 check('no blocking alert() in client', !/\balert\(/.test(src))
 check('no UTC date in client', !src.includes('toISOString().slice(0, 10)'))
 
-function findBanner(tree) {
-  let found = null
-  walk(tree, n => { if (typeof n.type === 'function' && n.type.name === 'UrgencyBanner') found = n })
-  return found
-}
 function cardsOf(tree) {
   const ids = []
   walk(tree, n => {
@@ -233,7 +233,7 @@ function cardsOf(tree) {
 function chipByLabel(tree, label) {
   let found = null
   walk(tree, n => {
-    if (n.type === 'span' && typeof n.props?.className === 'string' && n.props.className.includes('msd-chip') && textOf(n).trim() === label) found = n
+    if (n.type === 'span' && typeof n.props?.className === 'string' && n.props.className.includes('msd-chip') && textOf(n).trim().startsWith(label)) found = n
   })
   return found
 }
@@ -261,11 +261,9 @@ function statusRowByValue(tree, value) {
   return found
 }
 
-const bannerElement = findBanner(board.tree)
-const bannerText = textOf(renderWith(bannerElement.type, bannerElement.props, []).tree)
-check('banner groups are accurate',
-  bannerText.includes('1 篇已逾期') && bannerText.includes('1 位审稿人逾期') && bannerText.includes('1 篇 7 天内截止'))
-check('banner exposes filter handler', typeof bannerElement?.props.onFilter === 'function')
+check('deadline chips carry counts',
+  Object.entries({ 已逾期: '1', '7天内': '1', 本月: '2', 审稿人逾期: '1' })
+    .every(([label, count]) => textOf(chipByLabel(board.tree, label)).includes(count)))
 check('cards rendered before filter', JSON.stringify(cardsOf(board.tree)) === '["MS-1","MS-2"]')
 
 let resizerCount = 0
@@ -278,31 +276,32 @@ walk(board.tree, n => {
 const richCardText = richCard ? textOf(richCard.type(richCard.props)) : ''
 check('card renders authors, venue and reviewer overdue hint',
   richCardText.includes('张三') && richCardText.includes('测试期刊') && richCardText.includes('111') && richCardText.includes('审稿逾期 1'))
-// restore the harness's global hook cursor to BoardPage after isolated banner render
-board = renderWith(boardCaptured, {}, board.hooks)
 
-findBanner(board.tree).props.onFilter('overdue')
+chipByLabel(board.tree, '已逾期').props.onClick()
 board = renderWith(boardCaptured, {}, board.hooks)
-check('banner overdue click filters cards', JSON.stringify(cardsOf(board.tree)) === '["MS-1"]')
-check('banner overdue activates quick chip', chipByLabel(board.tree, '已逾期')?.props.className.includes('active'))
-check('banner overdue sets date range', JSON.stringify(dateValues(board.tree)) === '["","2026-12-14"]')
-check('banner overdue marks active', findBanner(board.tree)?.props.activeKind === 'overdue')
+check('overdue chip filters cards', JSON.stringify(cardsOf(board.tree)) === '["MS-1"]')
+check('overdue chip is active', chipByLabel(board.tree, '已逾期')?.props.className.includes('active'))
+check('overdue chip sets date range', JSON.stringify(dateValues(board.tree)) === '["","2026-12-14"]')
 
-findBanner(board.tree).props.onFilter('overdue')
+chipByLabel(board.tree, '× 清除时间').props.onClick()
 board = renderWith(boardCaptured, {}, board.hooks)
-check('clicking active banner clears filter', cardsOf(board.tree).length === 2 && !findBanner(board.tree)?.props.activeKind)
+check('clear time resets deadline filter',
+  cardsOf(board.tree).length === 2 && JSON.stringify(dateValues(board.tree)) === '["",""]'
+  && !chipByLabel(board.tree, '已逾期')?.props.className.includes('active'))
 
-findBanner(board.tree).props.onFilter('week')
+chipByLabel(board.tree, '7天内').props.onClick()
 board = renderWith(boardCaptured, {}, board.hooks)
-check('banner week click filters to 7 days incl today', JSON.stringify(cardsOf(board.tree)) === '["MS-2"]')
-check('banner week activates quick chip', chipByLabel(board.tree, '7天内')?.props.className.includes('active'))
-check('banner week sets date range', JSON.stringify(dateValues(board.tree)) === '["2026-12-15","2026-12-22"]')
+check('7-day chip filters to 7 days incl today', JSON.stringify(cardsOf(board.tree)) === '["MS-2"]')
+check('7-day chip is active', chipByLabel(board.tree, '7天内')?.props.className.includes('active'))
+check('7-day chip sets date range', JSON.stringify(dateValues(board.tree)) === '["2026-12-15","2026-12-22"]')
 
-findBanner(board.tree).props.onFilter('reviewer')
+chipByLabel(board.tree, '× 清除时间').props.onClick()
 board = renderWith(boardCaptured, {}, board.hooks)
-check('banner reviewer click filters overdue reviewers', JSON.stringify(cardsOf(board.tree)) === '["MS-1"]')
-check('banner reviewer activates quick chip', chipByLabel(board.tree, '审稿人逾期')?.props.className.includes('active'))
-check('banner reviewer clears date range', JSON.stringify(dateValues(board.tree)) === '["",""]')
+chipByLabel(board.tree, '审稿人逾期').props.onClick()
+board = renderWith(boardCaptured, {}, board.hooks)
+check('reviewer-overdue chip filters cards', JSON.stringify(cardsOf(board.tree)) === '["MS-1"]')
+check('reviewer-overdue chip is active', chipByLabel(board.tree, '审稿人逾期')?.props.className.includes('active'))
+check('reviewer-overdue chip leaves dates clear', JSON.stringify(dateValues(board.tree)) === '["",""]')
 
 // select a card -> DetailModal element appears
 let card = null
