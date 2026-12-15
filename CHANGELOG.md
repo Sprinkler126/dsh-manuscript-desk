@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Make board columns full-height with independent scroll bodies, so uneven manuscript counts no longer stretch the board or waste vertical space.
+- Add drag-to-resize column widths (200–560 px) with persisted widths and double-click reset to auto-fit.
+- Enrich manuscript cards with authors, venue/category, today-due styling and reviewer-overdue badge; improve empty-column state.
+
 ## 1.11.0
 
 - Add the **📬 整理邮件** workbench action: creates a fresh DSH session that scans recent review-related emails with `mail_assistant`, attaches only high-confidence matches, and writes a dated report under `邮件整理/`.

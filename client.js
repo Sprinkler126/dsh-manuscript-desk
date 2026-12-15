@@ -67,14 +67,19 @@ window.__ModuleLoader__.load({
 .msd-chip.active{background:#1a73e8;border-color:#1a73e8;color:#fff}
 
 /* board */
-.msd-board{display:flex;gap:10px;width:100%;min-width:0;overflow-x:auto;padding:8px 16px 16px;flex:1;min-height:0;align-items:flex-start}
+.msd-board{display:flex;gap:12px;width:100%;min-width:0;overflow-x:auto;padding:8px 16px 12px;flex:1;min-height:0;align-items:stretch}
 .msd-board::-webkit-scrollbar{height:5px}
 .msd-board::-webkit-scrollbar-thumb{background:rgba(128,128,128,.2);border-radius:3px}
 
 /* column */
-.msd-col{display:flex;flex-direction:column;min-width:178px;width:188px;flex-shrink:0;max-height:100%;border-radius:9px;background:var(--dsw-alias-bg-inset,rgba(128,128,128,.05));overflow:hidden;transition:outline .1s}
+.msd-col{display:flex;flex-direction:column;position:relative;min-width:200px;flex:1 0 200px;max-width:560px;min-height:0;height:100%;border-radius:9px;background:var(--dsw-alias-bg-inset,rgba(128,128,128,.05));overflow:visible;transition:outline .1s}
 .msd-col.drag-over{outline:2px solid #1a73e8;outline-offset:-2px}
-.msd-col-head{display:flex;align-items:center;gap:5px;padding:7px 10px 5px;font-size:11.5px;font-weight:700;user-select:none;position:sticky;top:0;z-index:1;background:inherit}
+.msd-col.resizing{outline:2px solid rgba(26,115,232,.55);outline-offset:-2px}
+.msd-col-head{display:flex;align-items:center;gap:5px;padding:9px 11px 6px;font-size:11.5px;font-weight:700;user-select:none;position:sticky;top:0;z-index:1;background:inherit;flex-shrink:0;border-radius:11px 11px 0 0}
+.msd-col-resizer{position:absolute;top:0;right:-12px;bottom:0;width:12px;cursor:col-resize;z-index:4;display:flex;align-items:center;justify-content:center;touch-action:none}
+.msd-col-resizer::after{content:'';width:2px;height:42px;border-radius:2px;background:rgba(128,128,128,.45);opacity:0;transition:opacity .12s,background .12s}
+.msd-col:hover .msd-col-resizer::after,.msd-col.resizing .msd-col-resizer::after{opacity:.55}
+.msd-col-resizer:hover::after{opacity:1;background:#1a73e8}
 .msd-col-head[data-s="录用"]{color:#15803d}
 .msd-col-head[data-s="退稿"]{color:#b91c1c}
 .msd-col-head[data-s="外审"]{color:#b45309}
@@ -83,10 +88,13 @@ window.__ModuleLoader__.load({
 .msd-col-count{font-size:10px;opacity:.6;font-weight:400}
 .msd-col-sort{margin-left:auto;font-size:9.5px;cursor:pointer;padding:1px 5px;border-radius:4px;opacity:.5;transition:opacity .1s;background:rgba(128,128,128,.1)}
 .msd-col-sort:hover{opacity:1}
-.msd-col-body{padding:4px 8px 8px;flex:1;overflow-y:auto;min-height:60px}
-.msd-col-body::-webkit-scrollbar{width:3px}
-.msd-col-body::-webkit-scrollbar-thumb{background:rgba(128,128,128,.15);border-radius:2px}
-.msd-col-empty{font-size:11px;color:var(--dsw-alias-label-secondary,gray);text-align:center;padding:16px 6px;opacity:.5}
+.msd-col-body{padding:4px 8px 8px;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column}
+.msd-col-body>*{flex-shrink:0}
+.msd-col-body::-webkit-scrollbar{width:4px}
+.msd-col-body::-webkit-scrollbar-thumb{background:rgba(128,128,128,.2);border-radius:2px}
+.msd-col-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:120px;padding:16px 8px;text-align:center;font-size:11px;color:var(--dsw-alias-label-secondary,gray);opacity:.7}
+.msd-col-empty-title{font-size:11.5px;font-weight:600;opacity:.9}
+.msd-col-empty-sub{font-size:10px;opacity:.7}
 .msd-col-drop-hint{height:4px;border-radius:2px;background:#1a73e8;opacity:0;transition:opacity .1s;margin-bottom:5px}
 .msd-col.drag-over .msd-col-drop-hint{opacity:1}
 
@@ -102,11 +110,14 @@ window.__ModuleLoader__.load({
 .msd-card:hover{border-color:rgba(26,115,232,.4);box-shadow:0 2px 8px rgba(26,115,232,.1);transform:translateY(-1px)}
 .msd-card.dragging{opacity:.4;cursor:grabbing;transform:scale(.97)}
 .msd-card-id{font-size:9.5px;color:var(--dsw-alias-label-secondary,gray);font-variant-numeric:tabular-nums;margin-bottom:1px}
-.msd-card-title{font-size:12.5px;font-weight:600;word-break:break-all;line-height:1.35;margin-bottom:2px}
-.msd-card-journal{font-size:10.5px;color:var(--dsw-alias-label-secondary,gray);margin-bottom:2px}
+.msd-card-title{font-size:12.5px;font-weight:600;word-break:break-word;line-height:1.35;margin-bottom:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.msd-card-authors{font-size:10.5px;color:var(--dsw-alias-label-secondary,gray);margin-bottom:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msd-card-journal{font-size:10.5px;color:var(--dsw-alias-label-secondary,gray);margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msd-card-due{font-size:10.5px;padding:1px 5px;border-radius:4px;display:inline-block;margin-bottom:3px}
 .msd-card-due[data-ov="1"]{background:rgba(220,38,38,.1);color:#dc2626;font-weight:600}
+.msd-card-due[data-today="1"]{background:rgba(217,119,6,.13);color:#b45309;font-weight:600}
 .msd-card-due[data-ov="0"]{color:var(--dsw-alias-label-secondary,gray)}
+.msd-card-rv-ov{font-size:9.5px;padding:1px 5px;border-radius:4px;background:rgba(245,158,11,.13);color:#b45309;white-space:nowrap}
 .msd-card-foot{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px}
 .msd-tag{font-size:9.5px;padding:1px 6px;border-radius:3px;background:rgba(128,128,128,.1);color:var(--dsw-alias-label-secondary,gray)}
 .msd-tag.active{background:rgba(26,115,232,.12);color:#1a73e8}
@@ -356,6 +367,23 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       return localDateStr(d)
     }
 
+    const COL_WIDTH_KEY = 'dsh-msd-col-widths-v1'
+    const COL_MIN_WIDTH = 200
+    const COL_MAX_WIDTH = 560
+    function loadColWidths() {
+      try {
+        if (typeof localStorage === 'undefined') return {}
+        const parsed = JSON.parse(localStorage.getItem(COL_WIDTH_KEY) || '{}')
+        if (!parsed || typeof parsed !== 'object') return {}
+        const out = {}
+        for (const [key, value] of Object.entries(parsed)) {
+          const n = Number(value)
+          if (Number.isFinite(n)) out[key] = Math.max(COL_MIN_WIDTH, Math.min(COL_MAX_WIDTH, Math.round(n)))
+        }
+        return out
+      } catch { return {} }
+    }
+
     // ── sort ──────────────────────────────────────────────────────────────
     const SORTS = { 'due↑': '截止↑', 'due↓': '截止↓', 'id↑': 'ID↑', 'name↑': '标题↑' }
     const SORT_KEYS = Object.keys(SORTS)
@@ -413,7 +441,9 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
     // ── ManuscriptCard ─────────────────────────────────────────────────────
     function ManuscriptCard({ m, today, activeFilters, onSelect, onDragStart }) {
       const isOv = m.due && m.due < today
+      const isToday = m.due && m.due === today
       const reviewers = m.reviewer_summary || []
+      const venue = [m.journal, m.category].filter(Boolean).join(' · ')
       return h('div', {
         className: `msd-card${m._dragging ? ' dragging' : ''}`,
         'data-s': m.status,
@@ -425,13 +455,22 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         onKeyDown: e => e.key === 'Enter' && onSelect(m.manuscript_id ?? m.id),
       },
         h('div', { className: 'msd-card-id' }, m.manuscript_id ?? m.id),
-        h('div', { className: 'msd-card-title' }, m.title || '(无标题)'),
-        m.journal && h('div', { className: 'msd-card-journal' }, m.journal),
-        m.due && h('div', { className: 'msd-card-due', 'data-ov': isOv ? '1' : '0' },
-          isOv ? `⚠ ${m.due}` : `📅 ${m.due}`),
+        h('div', { className: 'msd-card-title', title: m.title || '(无标题)' }, m.title || '(无标题)'),
+        m.authors && h('div', { className: 'msd-card-authors', title: m.authors }, `✍ ${m.authors}`),
+        venue && h('div', { className: 'msd-card-journal', title: venue }, venue),
+        m.due && h('div', {
+          className: 'msd-card-due',
+          'data-ov': isOv ? '1' : '0',
+          'data-today': isToday ? '1' : '0',
+        },
+          isOv ? `⚠ ${m.due}` : isToday ? '⏰ 今天截止' : `📅 ${m.due}`),
         h('div', { className: 'msd-card-foot' },
           ...(m.tags || []).filter(t => t !== 'manuscript').slice(0, 3).map(t =>
             h('span', { key: t, className: `msd-tag${activeFilters.includes(t.toLowerCase()) ? ' active' : ''}` }, t)),
+          (m.reviewer_overdue ?? 0) > 0 && h('span', {
+            className: 'msd-card-rv-ov',
+            title: `${m.reviewer_overdue} 位审稿人逾期`,
+          }, `⚠ 审稿逾期 ${m.reviewer_overdue}`),
           reviewers.length > 0 && h('div', { className: 'msd-rv-dots', title: reviewers.map(r => `${r.name}:${r.status}`).join(', ') },
             ...reviewers.slice(0, 5).map((r, i) =>
               h('span', { key: i, className: 'msd-rv-dot', 'data-s': r.status }))),
@@ -1227,6 +1266,9 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const st = useSyncExternalStore(store.sub, store.get, store.get)
       const [selectedId, setSelectedId] = useState(null)
       const [colSorts, setColSorts] = useState({})
+      const [colWidths, setColWidths] = useState(loadColWidths)
+      const [resizingCol, setResizingCol] = useState(null)
+      const resizeCleanupRef = useRef(null)
       const [search, setSearch] = useState('')
       const [activeFilters, setActiveFilters] = useState([])
       const [draggingId, setDraggingId] = useState(null)
@@ -1246,12 +1288,59 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
       useEffect(() => { reload() }, [])
       useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
+      useEffect(() => {
+        try {
+          if (typeof localStorage !== 'undefined') localStorage.setItem(COL_WIDTH_KEY, JSON.stringify(colWidths))
+        } catch { /* storage unavailable */ }
+      }, [colWidths])
+      useEffect(() => () => {
+        if (resizeCleanupRef.current) resizeCleanupRef.current()
+      }, [])
 
       function showNotice(text, tone = 'ok', ms = 10000) {
         setSyncMsg(text)
         setSyncTone(tone)
         if (noticeTimer.current) clearTimeout(noticeTimer.current)
         noticeTimer.current = setTimeout(() => setSyncMsg(null), ms)
+      }
+
+      function beginResize(status, event) {
+        if (event.button !== undefined && event.button !== 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const colEl = event.currentTarget?.closest?.('.msd-col')
+        const startWidth = colEl ? colEl.getBoundingClientRect().width : 240
+        const startX = event.clientX
+        setResizingCol(status)
+        const move = ev => {
+          const width = Math.max(COL_MIN_WIDTH, Math.min(COL_MAX_WIDTH, Math.round(startWidth + ev.clientX - startX)))
+          setColWidths(prev => (prev[status] === width ? prev : { ...prev, [status]: width }))
+        }
+        const finish = () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', finish)
+          window.removeEventListener('pointercancel', finish)
+          document.body.style.cursor = ''
+          document.body.style.userSelect = ''
+          resizeCleanupRef.current = null
+          setResizingCol(null)
+        }
+        if (resizeCleanupRef.current) resizeCleanupRef.current()
+        resizeCleanupRef.current = finish
+        document.body.style.cursor = 'col-resize'
+        document.body.style.userSelect = 'none'
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', finish)
+        window.addEventListener('pointercancel', finish)
+      }
+
+      function resetColWidth(status) {
+        setColWidths(prev => {
+          if (!(status in prev)) return prev
+          const next = { ...prev }
+          delete next[status]
+          return next
+        })
       }
 
       const today = st.today || localDateStr()
@@ -1393,7 +1482,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
         st.loading && h('div', { style: { display: 'flex', gap: 10, padding: '8px 16px' } },
           ...Array(6).fill(null).map((_, i) =>
-            h('div', { key: i, style: { flex: '0 0 188px', borderRadius: 9, overflow: 'hidden', background: 'var(--dsw-alias-bg-inset,rgba(128,128,128,.05))', padding: 8 } },
+            h('div', { key: i, style: { flex: '1 0 200px', maxWidth: 560, borderRadius: 9, overflow: 'hidden', background: 'var(--dsw-alias-bg-inset,rgba(128,128,128,.05))', padding: 8 } },
               h('div', { className: 'msd-skel', style: { height: 20, marginBottom: 8, borderRadius: 5 } }),
               ...[80, 90].map(j => h('div', { key: j, className: 'msd-skel', style: { height: 78, borderRadius: 8, marginBottom: 7 } }))))),
 
@@ -1409,8 +1498,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             if (rvOverdueOnly) list = list.filter(m => (m.reviewer_overdue ?? 0) > 0 && !isClosedStatus(m.status))
             const filtered = sortMs(list, sort)
             const isDragTarget = dragOverCol === col.status
+            const hasFilter = Boolean(search || activeFilters.length || dateFrom || dateTo || quickFilter || rvOverdueOnly)
+            const customWidth = colWidths[col.status]
             return h('div', { key: col.status,
-              className: `msd-col${isDragTarget ? ' drag-over' : ''}`,
+              className: `msd-col${isDragTarget ? ' drag-over' : ''}${resizingCol === col.status ? ' resizing' : ''}`,
+              style: customWidth ? { width: `${customWidth}px`, flex: '0 0 auto' } : undefined,
               onDragOver: e => { e.preventDefault(); setDragOverCol(col.status) },
               onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOverCol(null) },
               onDrop: () => handleDrop(col.status),
@@ -1425,7 +1517,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               h('div', { className: 'msd-col-drop-hint' }),
               h('div', { className: 'msd-col-body' },
                 filtered.length === 0
-                  ? h('div', { className: 'msd-col-empty' }, (search || activeFilters.length || dateFrom || dateTo || quickFilter || rvOverdueOnly) ? '无匹配' : '—')
+                  ? (hasFilter
+                      ? h('div', { className: 'msd-col-empty' }, h('span', { className: 'msd-col-empty-title' }, '无匹配'))
+                      : h('div', { className: 'msd-col-empty' },
+                          h('span', { className: 'msd-col-empty-title' }, '暂无稿件'),
+                          h('span', { className: 'msd-col-empty-sub' }, '拖拽卡片到这里')))
                   : filtered.map(m =>
                       h(ManuscriptCard, {
                         key: m.manuscript_id ?? m.id,
@@ -1433,7 +1529,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                         today, activeFilters,
                         onSelect: setSelectedId,
                         onDragStart: setDraggingId,
-                      }))))
+                      }))),
+              h('div', {
+                className: 'msd-col-resizer',
+                title: '拖动调整列宽；双击恢复自动宽度',
+                onPointerDown: e => beginResize(col.status, e),
+                onDoubleClick: e => { e.preventDefault(); e.stopPropagation(); resetColWidth(col.status) },
+              }))
         })),
 
         emailOpen && h(EmailOrganizerModal, { onClose: () => setEmailOpen(false) }),

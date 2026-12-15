@@ -210,7 +210,10 @@ check('toolbar keeps new/sync/status/refresh controls',
 check('quick filters present', ['已逾期', '7天内', '本月', '审稿人逾期'].every(t => boardText.includes(t)))
 const css = styleEl.textContent
 check('root is width-constrained', css.includes('.msd-root{display:flex;flex-direction:column;height:100%;width:100%;max-width:100%;min-width:0'))
-check('columns are max-height constrained', /\.msd-col\{[^}]*max-height:100%/.test(css))
+check('board columns stretch to full height', css.includes('align-items:stretch') && /\.msd-col\{[^}]*height:100%/.test(css))
+check('columns have drag resize handle', css.includes('.msd-col-resizer{') && src.includes('beginResize') && src.includes('pointermove') && src.includes('resetColWidth'))
+check('empty column has centered empty state', css.includes('.msd-col-empty-title{') && boardText.includes('暂无稿件'))
+check('card shows richer metadata', css.includes('.msd-card-authors{') && css.includes('.msd-card-rv-ov{'))
 check('modal footer has styling', css.includes('.msd-modal-footer{'))
 check('no blocking alert() in client', !/\balert\(/.test(src))
 check('no UTC date in client', !src.includes('toISOString().slice(0, 10)'))
@@ -264,6 +267,17 @@ check('banner groups are accurate',
   bannerText.includes('1 篇已逾期') && bannerText.includes('1 位审稿人逾期') && bannerText.includes('1 篇 7 天内截止'))
 check('banner exposes filter handler', typeof bannerElement?.props.onFilter === 'function')
 check('cards rendered before filter', JSON.stringify(cardsOf(board.tree)) === '["MS-1","MS-2"]')
+
+let resizerCount = 0
+walk(board.tree, n => { if (n.props?.className === 'msd-col-resizer') resizerCount++ })
+check('every column exposes a resize handle', resizerCount === 6)
+let richCard = null
+walk(board.tree, n => {
+  if (typeof n.type === 'function' && n.type.name === 'ManuscriptCard' && n.props.m?.manuscript_id === 'MS-1') richCard = n
+})
+const richCardText = richCard ? textOf(richCard.type(richCard.props)) : ''
+check('card renders authors, venue and reviewer overdue hint',
+  richCardText.includes('张三') && richCardText.includes('测试期刊') && richCardText.includes('审稿逾期 1'))
 // restore the harness's global hook cursor to BoardPage after isolated banner render
 board = renderWith(boardCaptured, {}, board.hooks)
 

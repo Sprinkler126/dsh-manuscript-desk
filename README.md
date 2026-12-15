@@ -8,7 +8,7 @@
 
 ## Features
 
-- **Review board** — status columns, drag-and-drop status changes, per-column sorting, global search, tag/journal filters, and a due-date bar with `已逾期 / 7天内 / 本月 / 审稿人逾期` filters. Clicking an item in the top deadline banner filters the board to that group; click it again to clear.
+- **Review board** — full-height status columns with independent scrolling (so uneven manuscript counts stay contained), drag-to-resize column widths persisted in browser storage (double-click a handle to reset to auto-fit), drag-and-drop status changes, per-column sorting, global search, tag/journal filters, and a due-date bar with `已逾期 / 7天内 / 本月 / 审稿人逾期` filters. Cards show authors, venue/category, due-date state, tags, reviewer dots and reviewer-overdue badges. Clicking an item in the top deadline banner filters the board to that group; click it again to clear.
 - **Manuscript detail** — edit metadata; add, edit, and remove reviewers; view emails grouped by manuscript or reviewer (newest first); view the full progress log and append progress notes.
 - **Delete manuscript** — available from the detail header. The confirmation dialog requires typing the full manuscript ID. Only the Markdown note is deleted; Thunderbird emails and folders are not touched.
 - **Status manager** — add, rename, reorder, and remove review stages. Renaming migrates existing manuscripts. Removing a non-empty stage requires choosing a migration target; manuscripts are moved and a progress entry is appended.
