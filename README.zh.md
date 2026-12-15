@@ -1,0 +1,213 @@
+# DSH 审稿工作台（dsh-manuscript-desk）
+
+**dsh-manuscript-desk** 是面向 DeepSeek Harness（DSH）的本地优先期刊审稿工作台。稿件以纯 Markdown 笔记保存，工作台提供审稿看板、审稿人与截止日期管理、Agent 工具，并可选接入 Thunderbird 邮件流。
+
+> 界面当前以中文为主，插件元数据提供中英文。无需构建步骤，也没有运行时 npm 依赖。
+
+English README: [README.md](README.md)
+
+## 功能
+
+- **审稿看板**：按自定义状态分列，支持拖拽流转、按列排序、全局搜索、标签/期刊筛选，以及「已逾期 / 7天内 / 本月 / 审稿人逾期」快捷筛选和顶部到期提醒。点击顶部提醒会筛选对应分组，再次点击可取消。
+- **稿件详情**：编辑元数据；新增、编辑、删除审稿人；按稿件或审稿人分组查看来往邮件（按日期倒序）；查看完整进度记录并直接追加进展备注。
+- **删除稿件**：详情头部提供删除入口，确认弹窗要求输入完整稿号；只删除稿件 Markdown 笔记，不删除 Thunderbird 中的邮件或文件夹。
+- **状态管理**：新增、重命名、调整顺序和移除审稿阶段。重命名会迁移现有稿件；移除有稿件的状态时必须选择迁移目标，保存后统一迁移并追加进度记录。
+- **Agent 工具**：`ms_new`、`ms_list`、`ms_get`、`ms_update_status`、`ms_attach_email`、`ms_detach_email`、`ms_sync_folders`。
+- **审稿工作流 skill**：`manuscript-review-desk`，包含状态流、邮件归类规则、保密提示和硬规则。
+- **Markdown 稿件库**：每篇稿件是 `Manuscripts/` 下的 `.md` 文件，带 YAML frontmatter，可备份、版本管理，也可用 Obsidian + Dataview 打开。
+- **可选 Thunderbird 集成**：配置 `thunderbird-mcp` 后可按稿件文件夹同步审稿邮件；不配置也能使用看板、详情、状态管理和稿件工具。
+
+## 快速开始
+
+### 环境要求
+
+- 已安装插件管理器的 DeepSeek Harness Desktop 或 Web（在 DSH `0.2.2-rc.5` + Windows 上验证）。
+- 仅本地运行测试时需要 Node.js 20+；DSH 自带运行时。
+- Thunderbird 与 `thunderbird-mcp` 为可选项。
+
+### 从本地目录安装
+
+1. 克隆或下载本仓库：
+
+   ```sh
+   git clone https://github.com/Sprinkler126/dsh-manuscript-desk.git
+   ```
+
+2. 打开 DSH 的 **插件** 页面，选择添加/安装本地插件，指向本仓库目录；如插件显示为禁用，请启用。
+3. 打开侧边栏的 **审稿工作台**。
+
+如果当前 Agent 提供 `plugin_manager` 工具，也可以用该目录的绝对路径调用 `install_bundle`。
+
+发布到 npm 后，可在 DSH 插件管理器中直接使用包名 `dsh-manuscript-desk` 安装。
+
+### 首次使用与示例数据
+
+默认稿件库位于用户主目录下的 `~/Manuscript Desk`，首次新建稿件时会自动创建。想直接看演示效果，可复制随包示例：
+
+```powershell
+# Windows PowerShell
+Copy-Item -Recurse "examples\Manuscript Desk" "$HOME\Manuscript Desk"
+```
+
+```sh
+# macOS / Linux
+cp -R "examples/Manuscript Desk" "$HOME/Manuscript Desk"
+```
+
+之后打开工作台即可看到示例稿件，或用「＋ 新建稿件」录入自己的稿件。
+
+## 配置项
+
+插件行支持以下配置：
+
+| 字段 | 默认值 | 环境变量 | 含义 |
+|---|---|---|---|
+| `root` | `~/Manuscript Desk` | `DSH_MANUSCRIPT_DESK_ROOT` | 稿件库目录 |
+| `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | 同步和创建文件夹使用的 Thunderbird MCP 账号 ID |
+| `folder_prefix` | `Manuscripts` | — | Thunderbird 文件夹前缀，例如 `Manuscripts.MS-2026-001` |
+
+优先级：插件行 config > 环境变量 > 默认值。`root` 支持 `~` 展开。
+
+普通使用默认值即可。不想编辑 DSH profile 文件时，可在启动 DSH 前设置环境变量：
+
+```sh
+DSH_MANUSCRIPT_DESK_ROOT="/data/manuscripts" DSH_MANUSCRIPT_DESK_ACCOUNT="account1" dsh
+```
+
+也可以在 `cordis.patch.yml` 的插件行显式配置：
+
+```yaml
+- insert:
+    - id: manuscript-desk
+      name: 'dsh-manuscript-desk'
+      config:
+        root: '/data/manuscripts'
+        account: account1
+        folder_prefix: Manuscripts
+```
+
+## 可选：Thunderbird 邮件集成
+
+为了保持安装便携，本包**不内置** Thunderbird MCP。已有 `thunderbird-mcp` 的用户可以在 DSH profile patch 中添加 MCP 客户端行，示例见 [`examples/cordis.thunderbird-mcp.example.yml`](examples/cordis.thunderbird-mcp.example.yml)：
+
+```yaml
+- insert:
+    - id: mcp-thunderbird
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: thunderbird
+        transport: stdio
+        command: '/absolute/path/to/thunderbird-mcp'
+        env:
+          TB_MCP_PROFILE: full
+          TB_MCP_TOOLSETS: core,organize
+        toolCallTimeoutMs: 120000
+        startupTimeoutMs: 30000
+        failOnStartupError: false
+```
+
+同时把审稿工作台的 `account` 配置为 `mcp__thunderbird__list_accounts` 返回的账号 ID（单账号通常为 `account1`）。
+
+不配置时，看板、详情、稿件工具和 skill 仍可使用；点击「同步邮件」或自动创建 Thunderbird 文件夹时会提示 MCP 工具不可用。
+
+## 稿件库格式
+
+```text
+Manuscript Desk/
+├── settings.json             # 状态列表与顺序
+├── Manuscripts/
+│   ├── MS-2026-001.md
+│   └── MS-2026-002.md
+├── Templates/
+│   └── manuscript-template.md
+└── Overview.md               # 可选的 Obsidian Dataview 总览
+```
+
+每篇稿件是带 YAML frontmatter 的 Markdown 文件：
+
+```yaml
+---
+type: manuscript
+manuscript_id: MS-2026-001
+title: 示例稿件
+authors: 张三; 李四
+status: 外审
+due: "2026-12-20"
+journal: 示例期刊
+category: 研究论文
+reviewers:
+  - name: 张教授
+    affiliation: 示例大学
+    email: zhang@example.edu
+    status: 邀请中
+    invited_date: "2026-12-15"
+    due_date: "2026-12-28"
+    emails: []
+tags:
+  - manuscript
+emails: []
+---
+```
+
+- 稿号会作为文件名（`Manuscripts/<稿号>.md`），请保持唯一，不要包含路径分隔符。
+- 删除稿件只会移除对应的 `.md` 文件；进度记录保存在该文件中，也会一并删除，需要留档请先备份稿件库。
+- 邮件记录只保存 Message-ID、文件夹和主题等关联信息，不会从 Thunderbird 复制邮件内容；解除邮件关联也不会删除 Thunderbird 中的原邮件。
+
+## Agent 工具与 skill
+
+| 工具 | 用途 |
+|---|---|
+| `ms_new` | 新建稿件笔记 |
+| `ms_list` | 列出稿件，可按状态或是否超期筛选 |
+| `ms_get` | 读取稿件、审稿人和分组邮件清单 |
+| `ms_update_status` | 更新状态/截止日期并追加进度记录 |
+| `ms_attach_email` | 按 Message-ID + 文件夹关联邮件 |
+| `ms_detach_email` | 解除邮件关联 |
+| `ms_sync_folders` | 批量同步并归类稿件文件夹中的邮件 |
+
+内置 skill `manuscript-review-desk` 记录了状态流、邮件归类、保密提示和硬规则（禁止发信、禁止删信、录用/退稿需用户确认）。
+
+## 安全与隐私
+
+- 稿件库是本地纯文本 Markdown。
+- Agent 通过插件工具读取稿件信息时，这些内容会随对话发送给所配置的模型服务商；请先确认期刊保密要求。
+- 通过 `thunderbird-mcp` 读取邮件正文时，邮件内容会发送给模型服务商；不需要全文时优先只搜索邮件头。
+- 工作台不提供发信或删信操作。
+
+## 开发与测试
+
+```sh
+npm test           # 语法/冒烟、YAML 往返、邮件归类、UI 渲染树、HTTP 路由测试
+npm run pack:check # 检查 npm 包实际包含的文件
+```
+
+测试只使用临时目录和 `test/fixtures/` 中的示例数据，不会改动真实稿件库。
+
+目录结构：
+
+```text
+index.js       Host 插件入口：工具、面板路由、skill 注册
+ops.js         稿件库操作与 Markdown/YAML 读写
+tools.js       Agent 工具
+routes.js      工作台面板使用的 HTTP 路由
+client.js      Web 客户端面板（通过 DSH slots 使用 React）
+skill.md       内置审稿工作流 skill
+locale/        插件元数据（中/英）
+examples/      示例稿件库与可选 Thunderbird MCP patch
+test/          无依赖回归测试
+```
+
+## 发布到 GitHub / npm
+
+当前目录已整理成可直接作为 Git 仓库或 npm 包发布的形式：
+
+1. 按需在 `package.json` 中补充 `repository`、`homepage`、`bugs`、`author`。
+2. 运行 `npm test`。
+3. 运行 `npm publish`（打包时无 scope 的 `dsh-manuscript-desk` 在 npm 上可用，发布前请再确认）。
+4. 创建 GitHub 仓库并推送，按版本打 tag。
+
+请发布整理后的 `release/dsh-manuscript-desk` 目录，不要发布仍包含本机路径的开发副本。
+
+## 许可证
+
+MIT，详见 [LICENSE](LICENSE)。

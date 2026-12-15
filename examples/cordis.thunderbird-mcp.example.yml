@@ -1,0 +1,17 @@
+# Optional Thunderbird MCP row for the DSH profile patch.
+# Copy this entry into the user's profile cordis.patch.yml, then adjust the
+# command path and Thunderbird account id. This example is NOT loaded by the
+# dsh-manuscript-desk bundle itself.
+- insert:
+    - id: mcp-thunderbird
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: thunderbird
+        transport: stdio
+        command: '/absolute/path/to/thunderbird-mcp'
+        env:
+          TB_MCP_PROFILE: full
+          TB_MCP_TOOLSETS: core,organize
+        toolCallTimeoutMs: 120000
+        startupTimeoutMs: 30000
+        failOnStartupError: false

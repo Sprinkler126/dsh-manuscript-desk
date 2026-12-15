@@ -1,0 +1,342 @@
+// UI regression: render BoardPage / DetailModal with a minimal hooks harness.
+// No DOM or browser required. Catches missing controls, truncated progress,
+// clipped-root CSS regressions and UTC date regressions.
+import { readFileSync } from 'node:fs'
+
+const src = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+let failures = 0
+const check = (name, cond, extra = '') => {
+  if (cond) console.log(`OK  ${name}${extra ? '  ' + extra : ''}`)
+  else { failures++; console.error(`FAIL ${name}${extra ? '  ' + extra : ''}`) }
+}
+
+// ── minimal React hooks harness ─────────────────────────────────────────────
+let hookState = []
+let hookIndex = 0
+let pendingEffects = []
+
+const React = {
+  createElement: (type, props, ...kids) => ({ type, props: props || {}, kids }),
+  useState(init) {
+    const i = hookIndex++
+    if (i >= hookState.length) hookState[i] = typeof init === 'function' ? init() : init
+    const set = v => { hookState[i] = typeof v === 'function' ? v(hookState[i]) : v }
+    return [hookState[i], set]
+  },
+  useEffect(fn) { pendingEffects.push(fn) },
+  useLayoutEffect(fn) { pendingEffects.push(fn) },
+  useMemo(fn) { return fn() },
+  useCallback(fn) { return fn },
+  useRef(init) {
+    const i = hookIndex++
+    if (i >= hookState.length) hookState[i] = { current: init }
+    return hookState[i]
+  },
+  useSyncExternalStore(_sub, get) { return get() },
+  Fragment: 'Fragment',
+}
+
+function renderWith(component, props, hooks) {
+  hookState = hooks
+  hookIndex = 0
+  pendingEffects = []
+  const tree = component(props)
+  return { tree, effects: pendingEffects, hooks: hookState }
+}
+
+function walk(node, fn) {
+  if (Array.isArray(node)) { for (const n of node) walk(n, fn); return }
+  if (!node || typeof node !== 'object') return
+  fn(node)
+  if (node.kids) for (const k of node.kids) walk(k, fn)
+}
+
+function textOf(node) {
+  const out = []
+  const visit = n => {
+    if (Array.isArray(n)) { n.forEach(visit); return }
+    if (n === null || n === undefined || typeof n === 'boolean') return
+    if (typeof n === 'string' || typeof n === 'number') { out.push(String(n)); return }
+    if (typeof n === 'object' && n.kids) n.kids.forEach(visit)
+  }
+  visit(node)
+  return out.join(' ')
+}
+
+const styleEl = { id: '', textContent: '' }
+globalThis.window = {
+  __ModuleLoader__: {
+    load(entry) {
+      const plugin = entry.factory(name => {
+        if (name === 'react') return React
+        throw new Error('unexpected require ' + name)
+      })
+      globalThis.__testPlugin = plugin
+    },
+  },
+}
+globalThis.document = {
+  getElementById: () => null,
+  createElement: () => styleEl,
+  head: { appendChild: () => {} },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+}
+new Function(src)()
+
+// ── board fixture ───────────────────────────────────────────────────────────
+const boardValue = {
+  today: '2026-12-15',
+  statuses: ['初审', '外审', '返修', '终审', '录用', '退稿'],
+  columns: [
+    { status: '初审', manuscripts: [{
+      id: 'MS-2', manuscript_id: 'MS-2', title: '今日截止稿件', authors: '王五',
+      status: '初审', due: '2026-12-15', journal: '测试期刊', category: '论文',
+      tags: ['manuscript'], email_count: 0, reviewer_count: 0, reviewer_overdue: 0,
+      reviewer_summary: [],
+    }] },
+    { status: '外审', manuscripts: [{
+      id: 'MS-1', manuscript_id: 'MS-1', title: '测试稿件', authors: '张三',
+      status: '外审', due: '2026-12-10', journal: '测试期刊', category: '论文',
+      tags: ['manuscript', 'urgent'], email_count: 6, reviewer_count: 1, reviewer_overdue: 1,
+      reviewer_summary: [{ name: '李教授', status: '邀请中', due_date: '2026-12-01' }],
+    }] },
+    { status: '返修', manuscripts: [] },
+    { status: '终审', manuscripts: [] },
+    { status: '录用', manuscripts: [] },
+    { status: '退稿', manuscripts: [] },
+  ],
+  rows: [{
+    id: 'MS-2', manuscript_id: 'MS-2', title: '今日截止稿件', authors: '王五',
+    status: '初审', due: '2026-12-15', journal: '测试期刊', category: '论文',
+    tags: ['manuscript'], email_count: 0, reviewer_count: 0, reviewer_overdue: 0,
+    reviewer_summary: [],
+  }, {
+    id: 'MS-1', manuscript_id: 'MS-1', title: '测试稿件', authors: '张三',
+    status: '外审', due: '2026-12-10', journal: '测试期刊', category: '论文',
+    tags: ['manuscript', 'urgent'], email_count: 6, reviewer_count: 1, reviewer_overdue: 1,
+    reviewer_summary: [{ name: '李教授', status: '邀请中', due_date: '2026-12-01' }],
+  }],
+}
+
+const filler = Array.from({ length: 50 }, (_, i) => `背景内容第 ${i + 1} 行`).join('\n')
+const body = `# MS-1 测试稿件\n\n${filler}\n\n## 进度记录\n\n- 2026-12-15 · 第 51 行后的进展\n`
+const detailValue = {
+  manuscript_id: 'MS-1', title: '测试稿件', authors: '张三', status: '外审', due: '2026-12-10',
+  journal: '测试期刊', category: '论文', tags: ['manuscript', 'urgent'],
+  reviewers: [], emails: [], body, body_preview: body.split('\n').slice(0, 40).join('\n'),
+}
+
+let lastPost = null
+globalThis.fetch = async (url, opts) => {
+  const u = String(url)
+  let value = null
+  if (u.endsWith('/board')) value = boardValue
+  else if (u.includes('/manuscripts/MS-1')) value = detailValue
+  else if (u.endsWith('/settings')) {
+    if (opts?.method === 'POST') {
+      lastPost = { path: '/settings', body: JSON.parse(opts.body) }
+      value = { statuses: lastPost.body.statuses }
+    } else {
+      value = { statuses: ['初审', '外审', '返修'] }
+    }
+  } else if (u.endsWith('/delete')) {
+    lastPost = { path: '/delete', body: JSON.parse(opts.body) }
+    value = { manuscript_id: 'MS-1' }
+  } else throw new Error('unexpected fetch ' + u)
+  return { json: async () => ({ ok: true, value }) }
+}
+globalThis.confirm = () => true
+
+// ── load plugin and capture BoardPage ───────────────────────────────────────
+const plugin = globalThis.__testPlugin
+let boardCaptured = null
+plugin.apply({
+  get: () => ({
+    inject(_key, cb) { return cb() },
+    register(...args) {
+      if (args[0] && args[0].name === 'main') boardCaptured = args[1]
+    },
+  }),
+  effect: () => {},
+})
+check('captured BoardPage', typeof boardCaptured === 'function')
+check('release module id present', src.includes("id: 'dsh-manuscript-desk'"))
+if (!boardCaptured) { process.exit(1) }
+
+// ── BoardPage render ────────────────────────────────────────────────────────
+let board = renderWith(boardCaptured, {}, [])
+for (const fn of board.effects) fn()
+await new Promise(r => setTimeout(r, 0))
+board = renderWith(boardCaptured, {}, board.hooks)
+
+const boardText = textOf(board.tree)
+check('toolbar keeps new/sync/status/refresh controls',
+  ['＋ 新建稿件', '🔄 同步邮件', '⚙ 状态', '↻ 刷新'].every(t => boardText.includes(t)))
+check('quick filters present', ['已逾期', '7天内', '本月', '审稿人逾期'].every(t => boardText.includes(t)))
+const css = styleEl.textContent
+check('root is width-constrained', css.includes('.msd-root{display:flex;flex-direction:column;height:100%;width:100%;max-width:100%;min-width:0'))
+check('columns are max-height constrained', /\.msd-col\{[^}]*max-height:100%/.test(css))
+check('modal footer has styling', css.includes('.msd-modal-footer{'))
+check('no blocking alert() in client', !/\balert\(/.test(src))
+check('no UTC date in client', !src.includes('toISOString().slice(0, 10)'))
+
+function findBanner(tree) {
+  let found = null
+  walk(tree, n => { if (typeof n.type === 'function' && n.type.name === 'UrgencyBanner') found = n })
+  return found
+}
+function cardsOf(tree) {
+  const ids = []
+  walk(tree, n => {
+    if (typeof n.type === 'function' && n.type.name === 'ManuscriptCard') ids.push(n.props.m.manuscript_id)
+  })
+  return ids.sort()
+}
+function chipByLabel(tree, label) {
+  let found = null
+  walk(tree, n => {
+    if (n.type === 'span' && typeof n.props?.className === 'string' && n.props.className.includes('msd-chip') && textOf(n).trim() === label) found = n
+  })
+  return found
+}
+function dateValues(tree) {
+  const values = []
+  walk(tree, n => { if (n.type === 'input' && n.props?.type === 'date') values.push(n.props.value) })
+  return values
+}
+function buttonByText(tree, label) {
+  let found = null
+  walk(tree, n => {
+    if (n.type === 'button' && textOf(n).trim() === label) found = n
+  })
+  return found
+}
+function statusRowByValue(tree, value) {
+  let found = null
+  walk(tree, n => {
+    if (n.type === 'div' && n.props?.className === 'msd-status-row') {
+      let match = false
+      walk(n, x => { if (x.type === 'input' && x.props?.value === value) match = true })
+      if (match) found = n
+    }
+  })
+  return found
+}
+
+const bannerElement = findBanner(board.tree)
+const bannerText = textOf(renderWith(bannerElement.type, bannerElement.props, []).tree)
+check('banner groups are accurate',
+  bannerText.includes('1 篇已逾期') && bannerText.includes('1 位审稿人逾期') && bannerText.includes('1 篇 7 天内截止'))
+check('banner exposes filter handler', typeof bannerElement?.props.onFilter === 'function')
+check('cards rendered before filter', JSON.stringify(cardsOf(board.tree)) === '["MS-1","MS-2"]')
+// restore the harness's global hook cursor to BoardPage after isolated banner render
+board = renderWith(boardCaptured, {}, board.hooks)
+
+findBanner(board.tree).props.onFilter('overdue')
+board = renderWith(boardCaptured, {}, board.hooks)
+check('banner overdue click filters cards', JSON.stringify(cardsOf(board.tree)) === '["MS-1"]')
+check('banner overdue activates quick chip', chipByLabel(board.tree, '已逾期')?.props.className.includes('active'))
+check('banner overdue sets date range', JSON.stringify(dateValues(board.tree)) === '["","2026-12-14"]')
+check('banner overdue marks active', findBanner(board.tree)?.props.activeKind === 'overdue')
+
+findBanner(board.tree).props.onFilter('overdue')
+board = renderWith(boardCaptured, {}, board.hooks)
+check('clicking active banner clears filter', cardsOf(board.tree).length === 2 && !findBanner(board.tree)?.props.activeKind)
+
+findBanner(board.tree).props.onFilter('week')
+board = renderWith(boardCaptured, {}, board.hooks)
+check('banner week click filters to 7 days incl today', JSON.stringify(cardsOf(board.tree)) === '["MS-2"]')
+check('banner week activates quick chip', chipByLabel(board.tree, '7天内')?.props.className.includes('active'))
+check('banner week sets date range', JSON.stringify(dateValues(board.tree)) === '["2026-12-15","2026-12-22"]')
+
+findBanner(board.tree).props.onFilter('reviewer')
+board = renderWith(boardCaptured, {}, board.hooks)
+check('banner reviewer click filters overdue reviewers', JSON.stringify(cardsOf(board.tree)) === '["MS-1"]')
+check('banner reviewer activates quick chip', chipByLabel(board.tree, '审稿人逾期')?.props.className.includes('active'))
+check('banner reviewer clears date range', JSON.stringify(dateValues(board.tree)) === '["",""]')
+
+// select a card -> DetailModal element appears
+let card = null
+walk(board.tree, n => { if (typeof n.type === 'function' && n.type.name === 'ManuscriptCard') card = n })
+check('card rendered for row', Boolean(card))
+card?.props.onSelect('MS-1')
+board = renderWith(boardCaptured, {}, board.hooks)
+let detailEl = null
+walk(board.tree, n => { if (typeof n.type === 'function' && n.type.name === 'DetailModal') detailEl = n })
+check('DetailModal opens on card select', Boolean(detailEl))
+if (!detailEl) { process.exit(1) }
+
+// ── DetailModal render (loaded) ─────────────────────────────────────────────
+let detail = renderWith(detailEl.type, detailEl.props, [])
+for (const fn of detail.effects) fn()
+await new Promise(r => setTimeout(r, 0))
+detail = renderWith(detailEl.type, detailEl.props, detail.hooks)
+const detailText = textOf(detail.tree)
+check('detail shows all sections', ['概览', '审稿人', '往来邮件', '进度记录'].every(t => detailText.includes(t)))
+check('detail has progress composer', detailText.includes('添加记录'))
+check('detail shows progress beyond 40 preview lines', detailText.includes('第 51 行后的进展'))
+check('detail exposes delete action', Boolean(buttonByText(detail.tree, '删除稿件')))
+
+// ── delete manuscript confirmation ─────────────────────────────────────────
+buttonByText(detail.tree, '删除稿件').props.onClick()
+detail = renderWith(detailEl.type, detailEl.props, detail.hooks)
+let deleteEl = null
+walk(detail.tree, n => { if (typeof n.type === 'function' && n.type.name === 'DeleteManuscriptModal') deleteEl = n })
+check('delete confirmation opens', Boolean(deleteEl))
+if (deleteEl) {
+  let confirm = renderWith(deleteEl.type, deleteEl.props, [])
+  const confirmText = textOf(confirm.tree)
+  check('delete confirmation explains scope', confirmText.includes('Thunderbird') && confirmText.includes('不会被删除'))
+  const beforeTyping = buttonByText(confirm.tree, '确认删除')
+  check('delete disabled until manuscript id typed', beforeTyping?.props.disabled === true)
+  let idInput = null
+  walk(confirm.tree, n => {
+    if (n.type === 'input' && n.props?.['aria-label'] === '输入稿号确认删除') idInput = n
+  })
+  idInput.props.onChange({ target: { value: 'MS-1' } })
+  confirm = renderWith(deleteEl.type, deleteEl.props, confirm.hooks)
+  const afterTyping = buttonByText(confirm.tree, '确认删除')
+  check('delete enabled after manuscript id typed', afterTyping?.props.disabled === false)
+  await afterTyping.props.onClick()
+  check('delete posts manuscript id', lastPost?.path === '/delete' && lastPost.body.manuscript_id === 'MS-1')
+}
+
+// ── status deletion migration ───────────────────────────────────────────────
+board = renderWith(boardCaptured, {}, board.hooks)
+buttonByText(board.tree, '⚙ 状态').props.onClick()
+board = renderWith(boardCaptured, {}, board.hooks)
+let statusEl = null
+walk(board.tree, n => { if (typeof n.type === 'function' && n.type.name === 'StatusModal') statusEl = n })
+check('status modal opens', Boolean(statusEl))
+if (statusEl) {
+  let status = renderWith(statusEl.type, statusEl.props, [])
+  for (const fn of status.effects) fn()
+  await new Promise(r => setTimeout(r, 0))
+  status = renderWith(statusEl.type, statusEl.props, status.hooks)
+  check('status rows show manuscript counts', textOf(status.tree).includes('1 篇'))
+  const row = statusRowByValue(status.tree, '外审')
+  check('status row found', Boolean(row))
+  let removeBtn = null
+  walk(row, n => { if (n.type === 'button' && textOf(n).trim() === '✕') removeBtn = n })
+  removeBtn.props.onClick()
+  status = renderWith(statusEl.type, statusEl.props, status.hooks)
+  const statusText = textOf(status.tree)
+  check('migration target box appears', statusText.includes('删除状态后的稿件迁移') && statusText.includes('「外审」 1 篇'))
+  let targetSelect = null
+  walk(status.tree, n => {
+    if (n.type === 'select' && n.props?.['aria-label'] === '状态「外审」的迁移目标') targetSelect = n
+  })
+  check('migration target starts empty', targetSelect?.props.value === '')
+  targetSelect.props.onChange({ target: { value: '初审' } })
+  status = renderWith(statusEl.type, statusEl.props, status.hooks)
+  const saveBtn = buttonByText(status.tree, '保存')
+  await saveBtn.props.onClick()
+  check('status save sends migration mapping',
+    lastPost?.path === '/settings' && JSON.stringify(lastPost.body.migrations) === '[{"from":"外审","to":"初审"}]')
+  check('status save removes deleted status', JSON.stringify(lastPost?.body?.statuses) === '["初审","返修"]')
+}
+
+console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)
+process.exitCode = failures === 0 ? 0 : 1

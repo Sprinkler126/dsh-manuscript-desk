@@ -1,0 +1,11 @@
+# dsh-manuscript-desk bundle patch.
+# The plugin works without Thunderbird MCP. See README for the optional
+# Thunderbird MCP configuration and for customizing the vault location.
+- insert:
+    - id: manuscript-desk
+      name: 'dsh-manuscript-desk'
+      # Optional overrides (defaults shown):
+      # config:
+      #   root: '~/Manuscript Desk'
+      #   account: account1
+      #   folder_prefix: Manuscripts
