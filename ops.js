@@ -111,8 +111,8 @@ function unquoteScalar(s) {
   if (s === 'true') return true
   if (s === 'false') return false
   if (s === 'null' || s === '~') return null
-  const n = Number(s)
-  if (!isNaN(n) && s !== '') return n
+  // Manuscript metadata is text. Do not turn values such as category "111"
+  // into numbers; the board/editor expect strings.
   return s
 }
 
@@ -140,6 +140,9 @@ function quoteScalar(val) {
   if (val === null || val === undefined) return 'null'
   const s = String(val)
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return JSON.stringify(s)
+  // Quote strings that a YAML reader would otherwise interpret as numbers
+  // or booleans (e.g. a category named "111").
+  if (/^(?:true|false|null|~|-?(?:0|[1-9]\d*)(?:\.\d+)?)$/i.test(s)) return JSON.stringify(s)
   if (/[:#\[\]{},|>&*!'"@%`\\]/.test(s) || s.includes('\n') || s !== s.trim()) return JSON.stringify(s)
   return s
 }
@@ -419,16 +422,17 @@ export async function listManuscripts(root) {
         ).length
         const manuscriptEmails = Array.isArray(meta.emails) ? meta.emails.length : 0
         const reviewerEmails = reviewers.reduce((n, r) => n + (Array.isArray(r.emails) ? r.emails.length : 0), 0)
+        const asText = v => (v === null || v === undefined ? '' : String(v))
         results.push({
           id,
-          manuscript_id: meta.manuscript_id || id,
-          title: meta.title || '',
-          authors: meta.authors || '',
-          status: meta.status || '',
-          due: meta.due || '',
-          journal: meta.journal || '',
-          category: meta.category || '',
-          tags: Array.isArray(meta.tags) ? meta.tags : [],
+          manuscript_id: asText(meta.manuscript_id || id),
+          title: asText(meta.title),
+          authors: asText(meta.authors),
+          status: asText(meta.status),
+          due: asText(meta.due),
+          journal: asText(meta.journal),
+          category: asText(meta.category),
+          tags: Array.isArray(meta.tags) ? meta.tags.map(t => String(t)).filter(Boolean) : [],
           reviewer_count: reviewers.length,
           reviewer_overdue: overdueReviewers,
           reviewer_summary: reviewers.map(r => ({

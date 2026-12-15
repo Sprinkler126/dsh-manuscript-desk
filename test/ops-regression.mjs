@@ -99,5 +99,19 @@ await writeManuscript(parsed3.file, meta6, parsed3.body)
 const allStatuses = await ops.loadAllStatuses(tmpRoot)
 check('legacy status retained in loadAllStatuses', allStatuses.includes('特刊'))
 
+// 9. numeric-looking text fields (e.g. category "111") remain strings
+const meta7 = structuredClone(meta6)
+meta7.category = '111'
+await writeManuscript(parsed3.file, meta7, parsed3.body)
+const raw7 = readFileSync(parsed3.file, 'utf8')
+check('numeric-looking category serialized as quoted string', raw7.includes('category: "111"'))
+const parsed7 = await readManuscript(tmpRoot, 'MS-2026-001')
+check('numeric-looking category stays a string', parsed7.meta.category === '111' && typeof parsed7.meta.category === 'string')
+writeFileSync(parsed3.file, raw7.replace('category: "111"', 'category: 111'), 'utf8')
+const parsed8 = await readManuscript(tmpRoot, 'MS-2026-001')
+check('legacy unquoted numeric category loads as string', parsed8.meta.category === '111' && typeof parsed8.meta.category === 'string')
+const rows4 = await listManuscripts(tmpRoot)
+check('list row category stays a string', rows4[0].category === '111' && typeof rows4[0].category === 'string')
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)
 process.exitCode = failures === 0 ? 0 : 1

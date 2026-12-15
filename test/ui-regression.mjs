@@ -98,7 +98,7 @@ const boardValue = {
     }] },
     { status: '外审', manuscripts: [{
       id: 'MS-1', manuscript_id: 'MS-1', title: '测试稿件', authors: '张三',
-      status: '外审', due: '2026-12-10', journal: '测试期刊', category: '论文',
+      status: '外审', due: '2026-12-10', journal: '测试期刊', category: 111,
       tags: ['manuscript', 'urgent'], email_count: 6, reviewer_count: 1, reviewer_overdue: 1,
       reviewer_summary: [{ name: '李教授', status: '邀请中', due_date: '2026-12-01' }],
     }] },
@@ -114,7 +114,7 @@ const boardValue = {
     reviewer_summary: [],
   }, {
     id: 'MS-1', manuscript_id: 'MS-1', title: '测试稿件', authors: '张三',
-    status: '外审', due: '2026-12-10', journal: '测试期刊', category: '论文',
+    status: '外审', due: '2026-12-10', journal: '测试期刊', category: 111,
     tags: ['manuscript', 'urgent'], email_count: 6, reviewer_count: 1, reviewer_overdue: 1,
     reviewer_summary: [{ name: '李教授', status: '邀请中', due_date: '2026-12-01' }],
   }],
@@ -277,7 +277,7 @@ walk(board.tree, n => {
 })
 const richCardText = richCard ? textOf(richCard.type(richCard.props)) : ''
 check('card renders authors, venue and reviewer overdue hint',
-  richCardText.includes('张三') && richCardText.includes('测试期刊') && richCardText.includes('审稿逾期 1'))
+  richCardText.includes('张三') && richCardText.includes('测试期刊') && richCardText.includes('111') && richCardText.includes('审稿逾期 1'))
 // restore the harness's global hook cursor to BoardPage after isolated banner render
 board = renderWith(boardCaptured, {}, board.hooks)
 

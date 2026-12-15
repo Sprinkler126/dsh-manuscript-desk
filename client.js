@@ -407,7 +407,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         if (!hay.some(v => v && String(v).toLowerCase().includes(lq))) return false
       }
       if (filters.length === 0) return true
-      return filters.every(f => (m.tags || []).some(t => t.toLowerCase() === f) || (m.journal || '').toLowerCase() === f || (m.category || '').toLowerCase() === f)
+      return filters.every(f => (m.tags || []).some(t => String(t).toLowerCase() === f) || String(m.journal ?? '').toLowerCase() === f || String(m.category ?? '').toLowerCase() === f)
     }
 
     // ── REVIEWER STATUS ICON ──────────────────────────────────────────────
@@ -443,7 +443,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const isOv = m.due && m.due < today
       const isToday = m.due && m.due === today
       const reviewers = m.reviewer_summary || []
-      const venue = [m.journal, m.category].filter(Boolean).join(' · ')
+      const venue = [m.journal, m.category].filter(v => v !== null && v !== undefined && v !== '').map(String).join(' · ')
       return h('div', {
         className: `msd-card${m._dragging ? ' dragging' : ''}`,
         'data-s': m.status,
@@ -456,7 +456,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       },
         h('div', { className: 'msd-card-id' }, m.manuscript_id ?? m.id),
         h('div', { className: 'msd-card-title', title: m.title || '(无标题)' }, m.title || '(无标题)'),
-        m.authors && h('div', { className: 'msd-card-authors', title: m.authors }, `✍ ${m.authors}`),
+        m.authors && h('div', { className: 'msd-card-authors', title: String(m.authors) }, `✍ ${m.authors}`),
         venue && h('div', { className: 'msd-card-journal', title: venue }, venue),
         m.due && h('div', {
           className: 'msd-card-due',
@@ -466,7 +466,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           isOv ? `⚠ ${m.due}` : isToday ? '⏰ 今天截止' : `📅 ${m.due}`),
         h('div', { className: 'msd-card-foot' },
           ...(m.tags || []).filter(t => t !== 'manuscript').slice(0, 3).map(t =>
-            h('span', { key: t, className: `msd-tag${activeFilters.includes(t.toLowerCase()) ? ' active' : ''}` }, t)),
+            h('span', { key: String(t), className: `msd-tag${activeFilters.includes(String(t).toLowerCase()) ? ' active' : ''}` }, String(t))),
           (m.reviewer_overdue ?? 0) > 0 && h('span', {
             className: 'msd-card-rv-ov',
             title: `${m.reviewer_overdue} 位审稿人逾期`,
@@ -525,12 +525,12 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
     function MetaForm({ initial, onSave, onCancel }) {
       const [f, setF] = useState(() => ({
-        title: initial?.title || '',
-        authors: initial?.authors || '',
-        journal: initial?.journal || '',
-        category: initial?.category || '',
-        due: initial?.due || '',
-        tags: (initial?.tags || []).filter(t => t !== 'manuscript').join(', '),
+        title: String(initial?.title ?? ''),
+        authors: String(initial?.authors ?? ''),
+        journal: String(initial?.journal ?? ''),
+        category: String(initial?.category ?? ''),
+        due: String(initial?.due ?? ''),
+        tags: (initial?.tags || []).filter(t => t !== 'manuscript').map(t => String(t)).join(', '),
       }))
       const [err, setErr] = useState(null)
       const upd = (k) => (e) => setF(p => ({ ...p, [k]: e.target.value }))
@@ -1348,9 +1348,9 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const allChips = useMemo(() => {
         const set = new Set()
         for (const m of st.rows) {
-          for (const t of (m.tags || [])) { if (t && t !== 'manuscript') set.add(t.toLowerCase()) }
-          if (m.journal) set.add(m.journal.toLowerCase())
-          if (m.category) set.add(m.category.toLowerCase())
+          for (const t of (m.tags || [])) { if (t && t !== 'manuscript') set.add(String(t).toLowerCase()) }
+          if (m.journal !== null && m.journal !== undefined && m.journal !== '') set.add(String(m.journal).toLowerCase())
+          if (m.category !== null && m.category !== undefined && m.category !== '') set.add(String(m.category).toLowerCase())
         }
         return [...set].sort()
       }, [st.rows])

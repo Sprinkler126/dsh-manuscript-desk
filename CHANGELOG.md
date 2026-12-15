@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.1
+
+- Fix black-screen crash when a text field such as `category` is written as a numeric-looking value (e.g. `111`): keep numeric-looking YAML scalars as strings, quote them on write, and normalize string usage in the board client.
+
 ## 1.12.0
 
 - Make board columns full-height with independent scroll bodies, so uneven manuscript counts no longer stretch the board or waste vertical space.
