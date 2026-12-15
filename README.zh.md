@@ -6,6 +6,8 @@
 
 English README: [README.md](README.md)
 
+**让其他 Agent 来部署？** 请按 [面向 Agent 的部署教程](docs/AGENT_DEPLOY.zh.md)（英文版：[AGENT_DEPLOY.md](docs/AGENT_DEPLOY.md)）逐步执行，包含安装、`mail_assistant`/Thunderbird 配置、DSH 自动化任务创建与验证。
+
 ## 功能
 
 - **审稿看板**：按自定义状态分列，支持拖拽流转、按列排序、全局搜索、标签/期刊筛选，以及「已逾期 / 7天内 / 本月 / 审稿人逾期」快捷筛选和顶部到期提醒。点击顶部提醒会筛选对应分组，再次点击可取消。
@@ -114,7 +116,9 @@ DSH_MANUSCRIPT_DESK_ROOT="/data/manuscripts" DSH_MANUSCRIPT_DESK_ACCOUNT="accoun
 
 同时把审稿工作台的 `account` 配置为 `mcp__thunderbird__list_accounts` 返回的账号 ID（单账号通常为 `account1`）。
 
-不配置时，看板、详情、稿件工具和 skill 仍可使用；点击「同步邮件」或自动创建 Thunderbird 文件夹时会提示 MCP 工具不可用。「整理邮件」还需要 `mail_assistant` 工具（通常来自 `mail` preset，参见 DSH 的 subagent/preset 配置文档）；如果该工具不存在，整理会话会在报告中如实说明，不会猜测或伪造结果。
+不配置时，看板、详情、稿件工具和 skill 仍可使用；点击「同步邮件」或自动创建 Thunderbird 文件夹时会提示 host 可见的 MCP 工具不可用。
+
+「整理邮件」走另一条链路：它需要标准会话中的 `mail_assistant` 工具，通常由独立作用域的 `mail` preset 加 `@deepseek-ai/dsh-tool-subagent` 提供。可直接修改配置示例 [`examples/cordis.mail-assistant.example.yml`](examples/cordis.mail-assistant.example.yml)。如果同时需要整理流程和确定性的「同步邮件」按钮，请把两个示例中的配置都配上。若 `mail_assistant` 不存在，整理会话会在报告中如实说明，不会猜测或伪造结果。
 
 ## 邮件整理与 DSH 自动化任务
 

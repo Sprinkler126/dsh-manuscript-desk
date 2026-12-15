@@ -31,6 +31,8 @@
     "locale/*.json",
     "icon.svg",
     "examples",
+    "docs",
+    "AGENTS.md",
     "test",
     "CHANGELOG.md",
     "README.zh.md"

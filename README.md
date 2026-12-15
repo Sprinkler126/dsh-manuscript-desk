@@ -4,6 +4,8 @@
 
 > The UI is currently Chinese-first, with English and Chinese plugin metadata. The code has no build step and no runtime npm dependencies.
 
+**Deploying with an AI agent?** Follow the step-by-step [Agent deployment playbook](docs/AGENT_DEPLOY.md) (also available in [中文](docs/AGENT_DEPLOY.zh.md)); it covers installation, `mail_assistant`/Thunderbird setup, DSH Automation scheduling and verification.
+
 ## Features
 
 - **Review board** — status columns, drag-and-drop status changes, per-column sorting, global search, tag/journal filters, and a due-date bar with `已逾期 / 7天内 / 本月 / 审稿人逾期` filters. Clicking an item in the top deadline banner filters the board to that group; click it again to clear.
@@ -110,7 +112,9 @@ Thunderbird MCP is deliberately **not** bundled, so the base install stays porta
 
 Set `account` in the manuscript desk config to the account id reported by `mcp__thunderbird__list_accounts` (often `account1` for a single-account profile).
 
-Without this row, manuscript management, the board, agent tools and the skill still work. The **同步邮件** button and automatic Thunderbird folder creation will report an error until the MCP tools are available. The **整理邮件** workflow also needs the `mail_assistant` tool (normally supplied by a `mail` preset; see the DSH documentation for the subagent/mail preset setup). If that tool is absent, the task writes that limitation into its report instead of guessing.
+Without this row, manuscript management, the board, agent tools and the skill still work. The **同步邮件** button and automatic Thunderbird folder creation will report an error until host-visible MCP tools are available.
+
+The **整理邮件** workflow uses a different path: it needs the `mail_assistant` tool in standard sessions, normally supplied by a scoped `mail` preset plus `@deepseek-ai/dsh-tool-subagent`. A ready-to-adapt profile example is [`examples/cordis.mail-assistant.example.yml`](examples/cordis.mail-assistant.example.yml). If you need both the organizer and the deterministic **同步邮件** button, configure both example rows. If `mail_assistant` is absent, the organizer writes that limitation into its report instead of guessing.
 
 ## Email organization and DSH Automation
 

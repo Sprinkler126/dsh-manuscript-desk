@@ -6,6 +6,7 @@
 - Add a **每天自动整理** option backed by DSH Automation (`@deepseek-ai/dsh-schedule`), with daily time/timezone settings and a managed-task state file.
 - Add optional `session_cwd`, `agent_preset`, `email_time`, `email_timezone` and `email_lookback_hours` settings.
 - Add local-date/time handling, explicit migration targets, and automation-route regression tests.
+- Add an agent-facing deployment tutorial (`docs/AGENT_DEPLOY.md` / `docs/AGENT_DEPLOY.zh.md`), `AGENTS.md`, and a scoped `mail_assistant` profile example (`examples/cordis.mail-assistant.example.yml`).
 
 ## 1.10.0
 

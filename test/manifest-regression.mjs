@@ -23,6 +23,10 @@ check('runtime files included',
 check('locale and examples included',
   pkg.files.includes('locale/*.json') && pkg.files.includes('examples') && pkg.files.includes('test'))
 check('READMEs included', existsSync(join(root, 'README.md')) && pkg.files.includes('README.zh.md'))
+check('agent deployment docs included',
+  pkg.files.includes('docs') && pkg.files.includes('AGENTS.md')
+  && existsSync(join(root, 'docs', 'AGENT_DEPLOY.md'))
+  && existsSync(join(root, 'docs', 'AGENT_DEPLOY.zh.md')))
 
 const patch = read('cordis.patch.yml')
 check('patch names public package', patch.includes("name: 'dsh-manuscript-desk'"))
