@@ -10,6 +10,7 @@
 - **Manuscript detail** — edit metadata; add, edit, and remove reviewers; view emails grouped by manuscript or reviewer (newest first); view the full progress log and append progress notes.
 - **Delete manuscript** — available from the detail header. The confirmation dialog requires typing the full manuscript ID. Only the Markdown note is deleted; Thunderbird emails and folders are not touched.
 - **Status manager** — add, rename, reorder, and remove review stages. Renaming migrates existing manuscripts. Removing a non-empty stage requires choosing a migration target; manuscripts are moved and a progress entry is appended.
+- **Email organization** — the **📬 整理邮件** toolbar button opens a panel for a one-off run or a daily DSH Automation task. Each run opens a fresh standard session, builds a manuscript index, delegates a read-only mailbox scan to `mail_assistant`, attaches only high-confidence matches, records uncertain matches as manual follow-ups, and writes a report under `邮件整理/`.
 - **Agent tools** — `ms_new`, `ms_list`, `ms_get`, `ms_update_status`, `ms_attach_email`, `ms_detach_email`, and `ms_sync_folders`.
 - **Review workflow skill** — `manuscript-review-desk`, with status workflow rules, safety rules, and email classification conventions.
 - **Markdown vault** — every manuscript is a `.md` file with YAML frontmatter under `Manuscripts/`, so the vault can be backed up, versioned, or opened in Obsidian with Dataview.
@@ -59,8 +60,13 @@ The plugin accepts these row config fields:
 | Field | Default | Environment fallback | Meaning |
 |---|---|---|---|
 | `root` | `~/Manuscript Desk` | `DSH_MANUSCRIPT_DESK_ROOT` | Markdown vault directory |
-| `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | Thunderbird MCP account id used by sync and folder creation |
+| `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | Thunderbird MCP account id used by sync, folder creation and email organization |
 | `folder_prefix` | `Manuscripts` | — | Thunderbird folder prefix, e.g. `Manuscripts.MS-2026-001` |
+| `session_cwd` | parent of `root` | — | Working directory of sessions created by the email-organization Automation task |
+| `agent_preset` | `standard` | — | Agent preset used by the email-organization task |
+| `email_time` | `09:00` | — | Default daily time for the email-organization schedule |
+| `email_timezone` | host timezone | — | IANA timezone for the email-organization schedule |
+| `email_lookback_hours` | `24` | — | How many hours of inbox mail each email-organization run scans (1–336) |
 
 Precedence is plugin config row → environment variable → default. `root` supports `~` expansion.
 
@@ -104,7 +110,21 @@ Thunderbird MCP is deliberately **not** bundled, so the base install stays porta
 
 Set `account` in the manuscript desk config to the account id reported by `mcp__thunderbird__list_accounts` (often `account1` for a single-account profile).
 
-Without this row, manuscript management, the board, agent tools and the skill still work. The **同步邮件** button and automatic Thunderbird folder creation will report an error until the MCP tools are available.
+Without this row, manuscript management, the board, agent tools and the skill still work. The **同步邮件** button and automatic Thunderbird folder creation will report an error until the MCP tools are available. The **整理邮件** workflow also needs the `mail_assistant` tool (normally supplied by a `mail` preset; see the DSH documentation for the subagent/mail preset setup). If that tool is absent, the task writes that limitation into its report instead of guessing.
+
+## Email organization and DSH Automation
+
+Open the workbench and click **📬 整理邮件**:
+
+- **立即整理一次** creates a fresh DSH session (configured preset, working directory from `session_cwd`), then the main session:
+  1. reads the manuscript index with `ms_list` / `ms_get`;
+  2. delegates a read-only scan of the configured account's INBOX over the lookback window to `mail_assistant`;
+  3. attaches only high-confidence matches with `ms_attach_email`;
+  4. writes a dated Markdown report under `<vault>/邮件整理/`.
+- **每天自动整理** creates or updates a DSH Automation task (daily at the chosen time/timezone). It appears in DSH's Automation tasks page and can be paused, edited or inspected there. The workbench stores the managed task id in `<vault>/email-automation.json`.
+- The workflow never sends or drafts mail, never deletes/moves/archives mail, and never changes read/flag state. Only review-related but uncertain emails are listed as **待人工确认**; clearly unrelated mail (recruiting, marketing, subscriptions, CI notifications) is counted under **未匹配/其他** and is not attached.
+
+The schedule service is part of the standard DSH web composition (`@deepseek-ai/dsh-schedule`). If it is unavailable, the panel shows that both immediate and scheduled runs are disabled.
 
 ## Vault format
 
@@ -169,6 +189,8 @@ The bundled skill `manuscript-review-desk` documents the status workflow, email 
 - When an agent reads manuscript data through the plugin tools, that data is sent to the configured model provider as part of the conversation. Review your journal's confidentiality policy before sending manuscript metadata to a cloud model.
 - Reading email bodies through `thunderbird-mcp` sends those messages to the model provider. Prefer header-only searches when full bodies are not needed.
 - The workbench contains no email-sending or email-deleting action.
+- The email-organization workflow is read-only with respect to the mailbox: it only attaches matching emails to manuscript notes and writes reports. It does not send, delete, move, archive or change mail flags.
+- The daily Automation task opens a new DSH session; its report and any attachments happen locally in the vault. If you use a cloud model, the email scan prompt is sent to the configured model provider.
 
 ## Development and tests
 
@@ -184,6 +206,7 @@ Project layout:
 ```text
 index.js       Host plugin entry: tools, panel routes, skill registration
 ops.js         Vault operations and Markdown/YAML handling
+mail-task.js   Prompt/helpers for email organization and Automation tasks
 tools.js       Model-facing manuscript tools
 routes.js      HTTP routes used by the workbench panel
 client.js      Web client panel (React via DSH slots)

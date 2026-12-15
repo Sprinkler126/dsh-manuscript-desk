@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "审稿工作台",
-    "description": "以 Markdown 稿件库为核心，提供审稿看板、稿件状态与审稿人管理、稿件工具和审稿工作流 skill；Thunderbird 邮件同步为可选配置。"
+    "description": "以 Markdown 稿件库为核心，提供审稿看板、稿件状态与审稿人管理、稿件工具、审稿工作流 skill 和定时邮件整理；Thunderbird 邮件同步为可选配置。"
   }
 }

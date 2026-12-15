@@ -23,6 +23,17 @@ export async function apply(ctx, config) {
   ctx.logger.info(`manuscript desk root: ${options.root}`)
 
   const disposers = []
+  let scheduleService
+
+  // Optional DSH Automation service: the workbench uses it for email-organization
+  // sessions and scheduled tasks. The plugin still loads if it is unavailable.
+  ctx.inject(['schedule'], (scheduleCtx) => {
+    scheduleService = scheduleCtx.schedule
+    ctx.logger.info('manuscript desk: schedule service ready')
+    return () => {
+      if (scheduleService === scheduleCtx.schedule) scheduleService = undefined
+    }
+  })
 
   // Agent tools
   disposers.push(registerManuscriptTools(ctx, options))
@@ -31,7 +42,7 @@ export async function apply(ctx, config) {
   // The callback runs when webServer is ready and is auto-disposed on plugin unload.
   ctx.inject(['webServer'], (webCtx) => {
     try {
-      const dispose = registerPanelRoutes(webCtx, options)
+      const dispose = registerPanelRoutes(webCtx, options, { getSchedule: () => scheduleService })
       ctx.logger.info('manuscript desk: panel routes registered')
       return dispose
     } catch (err) {

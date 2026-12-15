@@ -286,6 +286,18 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 .msd-migrate-from{font-size:11.5px;white-space:nowrap}
 .msd-migrate-arrow{color:var(--dsw-alias-label-secondary,gray)}
 .msd-migrate-warn{font-size:11px;color:#dc2626}
+.msd-mail-info{padding:10px 12px;border-radius:9px;background:rgba(128,128,128,.06);border:1px solid rgba(128,128,128,.12)}
+.msd-mail-line{font-size:12px;line-height:1.6;word-break:break-all}
+.msd-mail-hint{font-size:11px;line-height:1.55;color:var(--dsw-alias-label-secondary,gray)}
+.msd-mail-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.msd-mail-schedule{margin-top:14px;padding:12px;border-radius:9px;background:rgba(128,128,128,.06);border:1px solid rgba(128,128,128,.12)}
+.msd-mail-section-title{font-size:12px;font-weight:700;margin-bottom:7px}
+.msd-mail-task{font-size:11.5px;color:var(--dsw-alias-label-secondary,gray);margin-bottom:8px}
+.msd-mail-task.active{color:#15803d;font-weight:600}
+.msd-check-row{display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer;margin-bottom:8px}
+.msd-check-row input{width:15px;height:15px;margin:0;cursor:pointer}
+.msd-mail-time-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.msd-mail-time-row .msd-input{min-width:0}
 .msd-errbar{margin:4px 16px 0;padding:6px 10px;border-radius:8px;background:rgba(220,38,38,.1);color:#dc2626;font-size:12px}
 .msd-warnbar{margin:4px 16px 0;padding:6px 10px;border-radius:8px;background:rgba(217,119,6,.12);color:#b45309;font-size:12px}
 .msd-okbar{margin:4px 16px 0;padding:6px 10px;border-radius:8px;background:rgba(34,197,94,.12);color:#15803d;font-size:12px}
@@ -319,6 +331,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       }
     }
     const store = makeStore()
+    let sessionNavigator = null
+    async function openCreatedSession(sessionId) {
+      if (!sessionId || !sessionNavigator) return false
+      try { return await sessionNavigator(sessionId) } catch { return false }
+    }
     async function reload() {
       try {
         const d = await apiGet('/board')
@@ -543,6 +560,164 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('div', { className: 'msd-modal-footer' },
             h('button', { className: 'msd-btn', onClick: onClose }, '取消'),
             h('button', { className: 'msd-btn primary', onClick: submit, disabled: busy }, busy ? '创建中…' : '创建稿件'))))
+    }
+
+    // ── Email organizer modal (manual run + DSH Automation schedule) ───────
+    function EmailOrganizerModal({ onClose }) {
+      const [state, setState] = useState(null)
+      const [err, setErr] = useState(null)
+      const [busy, setBusy] = useState(null)
+      const [message, setMessage] = useState(null)
+      const [time, setTime] = useState('09:00')
+      const [timeZone, setTimeZone] = useState('')
+      const [enabled, setEnabled] = useState(false)
+      const [sessionId, setSessionId] = useState(null)
+      const [opening, setOpening] = useState(false)
+
+      function applyState(v) {
+        setState(v)
+        if (v.time) setTime(v.time)
+        if (v.timeZone) setTimeZone(v.timeZone)
+        setEnabled(Boolean(v.task && v.task.status === 'active'))
+      }
+
+      useEffect(() => {
+        let alive = true
+        apiGet('/email-automation')
+          .then(v => { if (alive) applyState(v) })
+          .catch(e => { if (alive) setErr(e.message) })
+        return () => { alive = false }
+      }, [])
+
+      useEffect(() => {
+        const h = e => { if (e.key === 'Escape') onClose() }
+        document.addEventListener('keydown', h)
+        return () => document.removeEventListener('keydown', h)
+      }, [onClose])
+
+      async function runNow() {
+        if (busy) return
+        setBusy('run'); setErr(null); setMessage(null); setSessionId(null)
+        try {
+          const v = await apiPost('/email-automation', { action: 'run' })
+          applyState(v)
+          setSessionId(v.sessionId || null)
+          setMessage({ tone: 'ok', text: '已启动邮件整理，新会话正在读取并整理邮件。' })
+        } catch (e) { setErr(e.message) } finally { setBusy(null) }
+      }
+
+      async function saveSchedule() {
+        if (busy) return
+        if (!time || !timeZone.trim()) { setErr('请填写每天运行时间和 IANA 时区'); return }
+        setBusy('schedule'); setErr(null); setMessage(null)
+        try {
+          const v = await apiPost('/email-automation', {
+            action: 'schedule', enabled, time, timeZone: timeZone.trim(),
+          })
+          applyState(v)
+          setMessage({
+            tone: 'ok',
+            text: enabled
+              ? `已开启每日自动整理（${v.time || time}，${v.timeZone || timeZone}）。`
+              : '已暂停自动整理。',
+          })
+        } catch (e) { setErr(e.message) } finally { setBusy(null) }
+      }
+
+      async function openSession() {
+        if (!sessionId || opening) return
+        setOpening(true)
+        const ok = await openCreatedSession(sessionId)
+        setOpening(false)
+        if (ok) onClose()
+        else setMessage({ tone: 'warn', text: '整理会话已启动，但当前界面无法直接跳转；请在左侧会话列表查看。' })
+      }
+
+      const available = Boolean(state && state.available)
+      const task = state?.task
+      const taskLine = !task
+        ? '尚未创建自动整理任务'
+        : task.status === 'active'
+          ? `已开启 · 下次运行：${task.nextRunLocal || task.scheduledAt || '—'}`
+          : task.status === 'paused'
+            ? '已暂停'
+            : `状态：${task.status}`
+
+      return h('div', { className: 'msd-overlay', onClick: e => { if (e.target === e.currentTarget) onClose() } },
+        h('div', { className: 'msd-modal', style: { width: 540 }, role: 'dialog', 'aria-modal': true },
+          h('div', { className: 'msd-modal-top' },
+            h('div', { className: 'msd-modal-title-block' },
+              h('div', { className: 'msd-modal-title' }, '📬 邮件整理'),
+              h('div', { className: 'msd-modal-journal' }, '调用邮件助手读取最近邮箱，把审稿相关邮件整理到稿件库')),
+            h('button', { className: 'msd-modal-close', onClick: onClose, 'aria-label': '关闭' }, '✕')),
+          h('div', { className: 'msd-modal-body' },
+            err && h('div', { className: 'msd-form-err' }, err),
+            message && h('div', {
+              className: message.tone === 'warn' ? 'msd-warnbar' : 'msd-okbar',
+              style: { margin: '0 0 12px' },
+            }, message.text),
+            !state && !err && h(Fragment, null,
+              ...[80, 60, 90, 50].map((w, i) => h('div', { key: i, className: 'msd-skel', style: { height: 14, width: w + '%', marginBottom: 12 } }))),
+            state && !available && h('div', { className: 'msd-form-card' },
+              h('div', { className: 'msd-mail-hint' }, state.reason || '当前 DSH 未启用自动化任务服务，无法启动邮件整理。')),
+            state && available && h(Fragment, null,
+              h('div', { className: 'msd-mail-info' },
+                h('div', { className: 'msd-mail-line' }, `读取账号：${state.account} · 最近 ${state.lookbackHours} 小时`),
+                h('div', { className: 'msd-mail-line' }, `报告目录：${state.reportDir}`),
+                h('div', { className: 'msd-mail-hint' },
+                  '只读取邮件并整理到稿件库；高置信度邮件才会自动关联，不确定的进入报告等待人工确认。不会修改已读/星标，也不会发送或删除邮件。')),
+              h('div', { className: 'msd-mail-actions' },
+                h('button', {
+                  className: 'msd-btn primary',
+                  onClick: runNow,
+                  disabled: Boolean(busy),
+                }, busy === 'run' ? '启动中…' : '立即整理一次'),
+                sessionId && h('button', {
+                  className: 'msd-btn',
+                  onClick: openSession,
+                  disabled: opening,
+                }, opening ? '打开中…' : '打开整理会话')),
+              h('div', { className: 'msd-mail-schedule' },
+                h('div', { className: 'msd-mail-section-title' }, '定时自动整理'),
+                h('div', { className: `msd-mail-task${task && task.status === 'active' ? ' active' : ''}` }, taskLine),
+                h('label', { className: 'msd-check-row' },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: enabled,
+                    onChange: e => setEnabled(e.target.checked),
+                    disabled: Boolean(busy),
+                  }),
+                  h('span', null, '每天自动整理（通过 DSH 自动化任务）')),
+                h('div', { className: 'msd-mail-time-row' },
+                  h('input', {
+                    className: 'msd-input',
+                    type: 'time',
+                    value: time,
+                    onChange: e => setTime(e.target.value),
+                    disabled: Boolean(busy),
+                    'aria-label': '每天自动整理时间',
+                    style: { width: 120, flex: '0 0 120px' },
+                  }),
+                  h('input', {
+                    className: 'msd-input',
+                    type: 'text',
+                    value: timeZone,
+                    onChange: e => setTimeZone(e.target.value),
+                    disabled: Boolean(busy),
+                    placeholder: 'Asia/Shanghai',
+                    'aria-label': '时区',
+                  })),
+                h('div', { className: 'msd-mail-hint' },
+                  '定时任务会出现在 DSH 的自动化任务列表中，可暂停、修改或查看运行记录。'),
+                h('div', { className: 'msd-mail-actions', style: { marginTop: 10 } },
+                  h('button', {
+                    className: 'msd-btn',
+                    onClick: saveSchedule,
+                    disabled: Boolean(busy) || !time || !timeZone.trim(),
+                  }, busy === 'schedule' ? '保存中…' : '保存定时设置')))),
+          ),
+          h('div', { className: 'msd-modal-footer' },
+            h('button', { className: 'msd-btn', onClick: onClose }, '关闭'))))
     }
 
     // ── Delete manuscript confirmation modal ────────────────────────────────
@@ -1066,6 +1241,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const [syncMsg, setSyncMsg] = useState(null)
       const [syncTone, setSyncTone] = useState('ok')
       const [newOpen, setNewOpen] = useState(false)
+      const [emailOpen, setEmailOpen] = useState(false)
       const noticeTimer = useRef(null)
 
       useEffect(() => { reload() }, [])
@@ -1161,6 +1337,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('div', { className: 'msd-toolbar-right' },
             h('input', { className: 'msd-search', type: 'search', placeholder: '搜索稿件…', value: search, onChange: e => setSearch(e.target.value), 'aria-label': '全局搜索' }),
             h('button', { className: 'msd-btn primary', onClick: () => setNewOpen(true), title: '新建稿件并自动生成 Thunderbird 文件夹' }, '＋ 新建稿件'),
+            h('button', { className: 'msd-btn', onClick: () => setEmailOpen(true), title: '调用邮件助手读取最近邮件并整理到稿件库，可设置 DSH 定时任务' }, '📬 整理邮件'),
             h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '从 Thunderbird 的 Manuscripts.* 文件夹同步邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
             h('button', { className: 'msd-btn', onClick: () => setStatusOpen(true), title: '自定义状态阶段' }, '⚙ 状态'),
             h('button', { className: 'msd-btn', onClick: reload, title: '刷新' }, '↻ 刷新'))),
@@ -1259,6 +1436,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                       }))))
         })),
 
+        emailOpen && h(EmailOrganizerModal, { onClose: () => setEmailOpen(false) }),
         selectedId && h(DetailModal, {
           id: selectedId, today, statuses: st.statuses,
           onClose: () => setSelectedId(null),
@@ -1295,6 +1473,25 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       inject: ['slots'],
       apply(ctx) {
         try { injectStyles() } catch (e) { console.warn('[dsh-msd] styles:', e) }
+        const getService = name => { try { return ctx.get?.(name) } catch { return undefined } }
+        sessionNavigator = async sessionId => {
+          try {
+            const sessions = getService('sessions')
+            if (typeof sessions?.refresh === 'function') {
+              try { await sessions.refresh() } catch { /* openSession may still work */ }
+            }
+            const workspaceNav = getService('uiWorkspace')
+            if (typeof workspaceNav?.openSession === 'function') {
+              workspaceNav.openSession(sessionId)
+              return true
+            }
+            if (typeof sessions?.open === 'function') {
+              sessions.open(sessionId)
+              return true
+            }
+          } catch { /* unavailable */ }
+          return false
+        }
         const slots = ctx.get?.('slots') ?? ctx.slots
         if (!slots) { console.error('[dsh-msd] slots unavailable'); return }
         const panelId = 'dsh-manuscript-desk'

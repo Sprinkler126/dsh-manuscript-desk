@@ -144,6 +144,39 @@ globalThis.fetch = async (url, opts) => {
   } else if (u.endsWith('/delete')) {
     lastPost = { path: '/delete', body: JSON.parse(opts.body) }
     value = { manuscript_id: 'MS-1' }
+  } else if (u.endsWith('/email-automation')) {
+    const baseTask = {
+      id: 'schedule-test-1', title: '审稿工作台 · 邮件整理', status: 'paused', kind: 'daily',
+      time: '09:00', timeZone: 'Asia/Shanghai', scheduledAt: '2026-12-16T01:00:00.000Z',
+      nextRunLocal: '2026/12/16 09:00',
+    }
+    if (opts?.method === 'POST') {
+      const body = JSON.parse(opts.body)
+      lastPost = { path: '/email-automation', body }
+      if (body.action === 'run') {
+        value = {
+          available: true, task: baseTask, time: '09:00', timeZone: 'Asia/Shanghai',
+          account: 'account3', root: 'D:/vault', lookbackHours: 24,
+          reportDir: 'D:/vault/邮件整理', started: true, sessionId: 'session-test-mail',
+        }
+      } else {
+        const status = body.enabled ? 'active' : 'paused'
+        value = {
+          available: true,
+          task: { ...baseTask, status, time: body.time, timeZone: body.timeZone, nextRunLocal: '2026/12/16 09:30' },
+          time: body.time, timeZone: body.timeZone,
+          account: 'account3', root: 'D:/vault', lookbackHours: 24,
+          reportDir: 'D:/vault/邮件整理',
+        }
+      }
+    } else {
+      value = {
+        available: true, task: null, time: '09:00', timeZone: 'Asia/Shanghai',
+        defaultTime: '09:00', defaultTimeZone: 'Asia/Shanghai',
+        account: 'account3', root: 'D:/vault', lookbackHours: 24,
+        reportDir: 'D:/vault/邮件整理',
+      }
+    }
   } else throw new Error('unexpected fetch ' + u)
   return { json: async () => ({ ok: true, value }) }
 }
@@ -173,7 +206,7 @@ board = renderWith(boardCaptured, {}, board.hooks)
 
 const boardText = textOf(board.tree)
 check('toolbar keeps new/sync/status/refresh controls',
-  ['＋ 新建稿件', '🔄 同步邮件', '⚙ 状态', '↻ 刷新'].every(t => boardText.includes(t)))
+  ['＋ 新建稿件', '📬 整理邮件', '🔄 同步邮件', '⚙ 状态', '↻ 刷新'].every(t => boardText.includes(t)))
 check('quick filters present', ['已逾期', '7天内', '本月', '审稿人逾期'].every(t => boardText.includes(t)))
 const css = styleEl.textContent
 check('root is width-constrained', css.includes('.msd-root{display:flex;flex-direction:column;height:100%;width:100%;max-width:100%;min-width:0'))
@@ -336,6 +369,47 @@ if (statusEl) {
   check('status save sends migration mapping',
     lastPost?.path === '/settings' && JSON.stringify(lastPost.body.migrations) === '[{"from":"外审","to":"初审"}]')
   check('status save removes deleted status', JSON.stringify(lastPost?.body?.statuses) === '["初审","返修"]')
+}
+
+// ── email organizer modal ───────────────────────────────────────────────────
+board = renderWith(boardCaptured, {}, board.hooks)
+buttonByText(board.tree, '📬 整理邮件').props.onClick()
+board = renderWith(boardCaptured, {}, board.hooks)
+let emailEl = null
+walk(board.tree, n => { if (typeof n.type === 'function' && n.type.name === 'EmailOrganizerModal') emailEl = n })
+check('email organizer modal opens', Boolean(emailEl))
+if (emailEl) {
+  let email = renderWith(emailEl.type, emailEl.props, [])
+  for (const fn of email.effects) fn()
+  await new Promise(r => setTimeout(r, 0))
+  email = renderWith(emailEl.type, emailEl.props, email.hooks)
+  const emailText = textOf(email.tree)
+  check('email modal shows manual and schedule controls',
+    ['立即整理一次', '每天自动整理', '保存定时设置'].every(t => emailText.includes(t)))
+  check('email modal explains account and scope',
+    emailText.includes('account3') && emailText.includes('最近 24 小时') && emailText.includes('DSH 的自动化任务列表'))
+  const runBtn = buttonByText(email.tree, '立即整理一次')
+  await runBtn.props.onClick()
+  email = renderWith(emailEl.type, emailEl.props, email.hooks)
+  check('manual email run posts action',
+    lastPost?.path === '/email-automation' && lastPost.body.action === 'run')
+  check('manual email run shows session action',
+    textOf(email.tree).includes('已启动邮件整理') && Boolean(buttonByText(email.tree, '打开整理会话')))
+  let checkbox = null
+  let timeInput = null
+  walk(email.tree, n => {
+    if (n.type === 'input' && n.props?.type === 'checkbox') checkbox = n
+    if (n.type === 'input' && n.props?.['aria-label'] === '每天自动整理时间') timeInput = n
+  })
+  checkbox.props.onChange({ target: { checked: true } })
+  timeInput.props.onChange({ target: { value: '09:30' } })
+  email = renderWith(emailEl.type, emailEl.props, email.hooks)
+  await buttonByText(email.tree, '保存定时设置').props.onClick()
+  email = renderWith(emailEl.type, emailEl.props, email.hooks)
+  check('email schedule posts daily settings',
+    lastPost?.path === '/email-automation' && lastPost.body.action === 'schedule'
+    && lastPost.body.enabled === true && lastPost.body.time === '09:30')
+  check('email schedule confirms', textOf(email.tree).includes('已开启每日自动整理'))
 }
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)

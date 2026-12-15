@@ -12,6 +12,7 @@ English README: [README.md](README.md)
 - **稿件详情**：编辑元数据；新增、编辑、删除审稿人；按稿件或审稿人分组查看来往邮件（按日期倒序）；查看完整进度记录并直接追加进展备注。
 - **删除稿件**：详情头部提供删除入口，确认弹窗要求输入完整稿号；只删除稿件 Markdown 笔记，不删除 Thunderbird 中的邮件或文件夹。
 - **状态管理**：新增、重命名、调整顺序和移除审稿阶段。重命名会迁移现有稿件；移除有稿件的状态时必须选择迁移目标，保存后统一迁移并追加进度记录。
+- **邮件整理**：工具栏「📬 整理邮件」按钮可立即整理一次，也可创建每日 DSH 自动化任务。每次运行会打开一个新的标准会话：读取稿件索引 → 委派 `mail_assistant` 只读扫描邮箱 → 只关联高置信度的审稿相关邮件 → 在稿件库的 `邮件整理/` 写报告，不确定的邮件进入待人工确认。
 - **Agent 工具**：`ms_new`、`ms_list`、`ms_get`、`ms_update_status`、`ms_attach_email`、`ms_detach_email`、`ms_sync_folders`。
 - **审稿工作流 skill**：`manuscript-review-desk`，包含状态流、邮件归类规则、保密提示和硬规则。
 - **Markdown 稿件库**：每篇稿件是 `Manuscripts/` 下的 `.md` 文件，带 YAML frontmatter，可备份、版本管理，也可用 Obsidian + Dataview 打开。
@@ -63,8 +64,13 @@ cp -R "examples/Manuscript Desk" "$HOME/Manuscript Desk"
 | 字段 | 默认值 | 环境变量 | 含义 |
 |---|---|---|---|
 | `root` | `~/Manuscript Desk` | `DSH_MANUSCRIPT_DESK_ROOT` | 稿件库目录 |
-| `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | 同步和创建文件夹使用的 Thunderbird MCP 账号 ID |
+| `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | 同步、创建文件夹和邮件整理使用的 Thunderbird MCP 账号 ID |
 | `folder_prefix` | `Manuscripts` | — | Thunderbird 文件夹前缀，例如 `Manuscripts.MS-2026-001` |
+| `session_cwd` | `root` 的父目录 | — | 邮件整理自动化任务创建会话时使用的工作目录 |
+| `agent_preset` | `standard` | — | 邮件整理任务使用的 Agent preset |
+| `email_time` | `09:00` | — | 邮件整理默认每日运行时间 |
+| `email_timezone` | 宿主时区 | — | 邮件整理定时任务的 IANA 时区 |
+| `email_lookback_hours` | `24` | — | 每次整理扫描最近多少小时的邮件（1–336） |
 
 优先级：插件行 config > 环境变量 > 默认值。`root` 支持 `~` 展开。
 
@@ -108,7 +114,21 @@ DSH_MANUSCRIPT_DESK_ROOT="/data/manuscripts" DSH_MANUSCRIPT_DESK_ACCOUNT="accoun
 
 同时把审稿工作台的 `account` 配置为 `mcp__thunderbird__list_accounts` 返回的账号 ID（单账号通常为 `account1`）。
 
-不配置时，看板、详情、稿件工具和 skill 仍可使用；点击「同步邮件」或自动创建 Thunderbird 文件夹时会提示 MCP 工具不可用。
+不配置时，看板、详情、稿件工具和 skill 仍可使用；点击「同步邮件」或自动创建 Thunderbird 文件夹时会提示 MCP 工具不可用。「整理邮件」还需要 `mail_assistant` 工具（通常来自 `mail` preset，参见 DSH 的 subagent/preset 配置文档）；如果该工具不存在，整理会话会在报告中如实说明，不会猜测或伪造结果。
+
+## 邮件整理与 DSH 自动化任务
+
+打开审稿工作台，点击工具栏的 **📬 整理邮件**：
+
+- **立即整理一次**：创建一个新的 DSH 会话（使用配置的 preset 和工作目录 `session_cwd`），主会话会：
+  1. 用 `ms_list` / `ms_get` 读取稿件索引；
+  2. 委派 `mail_assistant` 只读扫描配置账号 INBOX 最近一段时间；
+  3. 只把高置信度匹配邮件用 `ms_attach_email` 关联到稿件；
+  4. 在 `<稿件库>/邮件整理/` 写入带时间的 Markdown 报告。
+- **每天自动整理**：在 DSH 自动化任务中创建或更新一个每日任务（可设置时间和时区）。任务会出现在 DSH 的「自动化任务」页面，可在那里暂停、修改或查看运行记录。工作台把受管任务的 id 存在 `<稿件库>/email-automation.json`。
+- 整理流程不发送、不保存草稿、不删除/移动/归档邮件，也不修改已读/星标状态。只有「确与审稿相关但归属不确定」的邮件会列入报告的「待人工确认」；招聘、营销、订阅、CI 通知等明显无关邮件只计入「未匹配/其他」，不会自动关联。
+
+自动化任务依赖标准 DSH Web 组合自带的 `@deepseek-ai/dsh-schedule` 服务；如果当前 DSH 未启用该服务，面板会明确提示，无法启动或设置定时整理。
 
 ## 稿件库格式
 
@@ -173,6 +193,8 @@ emails: []
 - Agent 通过插件工具读取稿件信息时，这些内容会随对话发送给所配置的模型服务商；请先确认期刊保密要求。
 - 通过 `thunderbird-mcp` 读取邮件正文时，邮件内容会发送给模型服务商；不需要全文时优先只搜索邮件头。
 - 工作台不提供发信或删信操作。
+- 邮件整理对邮箱只读：只把匹配邮件关联到稿件笔记并写报告，不发信、不删除、不移动、不归档、不修改已读/星标。
+- 每日自动化任务会创建一个新的 DSH 会话；报告和关联操作都在本地稿件库完成。若使用云端模型，整理提示词会发送给所配置的模型服务商。
 
 ## 开发与测试
 
@@ -188,6 +210,7 @@ npm run pack:check # 检查 npm 包实际包含的文件
 ```text
 index.js       Host 插件入口：工具、面板路由、skill 注册
 ops.js         稿件库操作与 Markdown/YAML 读写
+mail-task.js   邮件整理提示词与自动化任务辅助逻辑
 tools.js       Agent 工具
 routes.js      工作台面板使用的 HTTP 路由
 client.js      Web 客户端面板（通过 DSH slots 使用 React）

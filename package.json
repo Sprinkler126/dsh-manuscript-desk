@@ -1,7 +1,7 @@
 {
   "name": "dsh-manuscript-desk",
-  "version": "1.10.0",
-  "description": "Manuscript review workbench for DeepSeek Harness: Markdown vault, kanban board, reviewers, email sync and agent tools.",
+  "version": "1.11.0",
+  "description": "Manuscript review workbench for DeepSeek Harness: Markdown vault, kanban board, reviewers, email sync/organization, DSH automation and agent tools.",
   "license": "MIT",
   "author": "Sprinkler126",
   "repository": {
@@ -22,6 +22,7 @@
   "files": [
     "index.js",
     "ops.js",
+    "mail-task.js",
     "tools.js",
     "routes.js",
     "client.js",
@@ -50,7 +51,8 @@
     "journal",
     "kanban",
     "obsidian",
-    "thunderbird"
+    "thunderbird",
+    "automation"
   ],
   "dsh": {
     "bundle": {

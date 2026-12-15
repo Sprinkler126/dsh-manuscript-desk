@@ -10,7 +10,7 @@
  * @module dsh-manuscript-desk/ops
  */
 import { readFile, writeFile, readdir, mkdir, unlink } from 'node:fs/promises'
-import { join, resolve, sep } from 'node:path'
+import { join, resolve, sep, dirname } from 'node:path'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 
@@ -19,6 +19,7 @@ export const VALID_STATUSES = DEFAULT_STATUSES
 export const REVIEWER_STATUSES = ['邀请中', '已接受', '已拒绝', '已回稿', '逾期']
 const MANUSCRIPTS_DIR = 'Manuscripts'
 const SETTINGS_FILE = 'settings.json'
+const EMAIL_AUTOMATION_FILE = 'email-automation.json'
 
 /** Read the vault settings (status list), falling back to defaults. */
 export async function loadSettings(root) {
@@ -63,12 +64,43 @@ export function resolveDeskOptions(config) {
   const configuredAccount = typeof config?.account === 'string' && config.account.trim() !== '' ? config.account.trim() : ''
   const envAccount = typeof process.env.DSH_MANUSCRIPT_DESK_ACCOUNT === 'string' ? process.env.DSH_MANUSCRIPT_DESK_ACCOUNT.trim() : ''
   const folderPrefix = typeof config?.folder_prefix === 'string' && config.folder_prefix.trim() !== '' ? config.folder_prefix.trim() : 'Manuscripts'
-  const root = configuredRoot || envRoot || join(homedir(), 'Manuscript Desk')
+  const root = resolve(expandHome(configuredRoot || envRoot || join(homedir(), 'Manuscript Desk')))
+  const configuredSessionCwd = typeof config?.session_cwd === 'string' && config.session_cwd.trim() !== '' ? config.session_cwd.trim() : ''
+  const sessionCwd = configuredSessionCwd ? resolve(expandHome(configuredSessionCwd)) : dirname(root)
+  const configuredPreset = typeof config?.agent_preset === 'string' && config.agent_preset.trim() !== '' ? config.agent_preset.trim() : 'standard'
+  const configuredTime = typeof config?.email_time === 'string' && config.email_time.trim() !== '' ? config.email_time.trim() : '09:00'
+  const configuredTimeZone = typeof config?.email_timezone === 'string' && config.email_timezone.trim() !== '' ? config.email_timezone.trim() : ''
+  const lookbackRaw = Number(config?.email_lookback_hours)
+  const emailLookbackHours = Number.isFinite(lookbackRaw) && lookbackRaw > 0
+    ? Math.min(Math.max(Math.round(lookbackRaw), 1), 24 * 14)
+    : 24
   return {
-    root: resolve(expandHome(root)),
+    root,
     account: configuredAccount || envAccount || 'account1',
     folderPrefix,
+    sessionCwd,
+    agentPreset: configuredPreset,
+    emailTime: configuredTime,
+    emailTimeZone: configuredTimeZone,
+    emailLookbackHours,
+    reportDir: join(root, '邮件整理'),
   }
+}
+
+/** Read persisted workbench automation state (task id, last chosen schedule). */
+export async function loadEmailAutomation(root) {
+  try {
+    const raw = await readFile(join(root, EMAIL_AUTOMATION_FILE), 'utf8')
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export async function saveEmailAutomation(root, state) {
+  await mkdir(root, { recursive: true })
+  await writeFile(join(root, EMAIL_AUTOMATION_FILE), JSON.stringify(state, null, 2) + '\n', 'utf8')
 }
 
 // ── YAML: scalars ──────────────────────────────────────────────────────
@@ -428,6 +460,15 @@ export function todayString() {
 /** Statuses that mean the manuscript is no longer in the active workflow. */
 export function isClosedStatus(status) {
   return /录用|退稿|拒稿|结题|归档/.test(String(status || ''))
+}
+
+/** IANA timezone of the host process, with a stable fallback. */
+export function localTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai'
+  } catch {
+    return 'Asia/Shanghai'
+  }
 }
 
 export function appendProgressLine(body, line) {

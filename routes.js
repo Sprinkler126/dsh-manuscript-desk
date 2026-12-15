@@ -16,7 +16,17 @@ import {
   loadAllStatuses,
   saveSettings,
   deleteManuscript,
+  loadEmailAutomation,
+  saveEmailAutomation,
+  localTimeZone,
 } from './ops.js'
+import {
+  EMAIL_TASK_TITLE,
+  emailTaskMarker,
+  normalizeDailyTime,
+  displayDailyTime,
+  buildEmailTaskPrompt,
+} from './mail-task.js'
 
 export const ROUTE_PREFIX = '/manuscript-desk'
 
@@ -87,7 +97,7 @@ function normalizeReviewersInput(raw, existing) {
 export const BOARD_COLUMNS = DEFAULT_STATUSES
 
 /** Register panel routes on ctx.webServer; returns the disposal. */
-export function registerPanelRoutes(ctx, options) {
+export function registerPanelRoutes(ctx, options, access = {}) {
   const { root } = options
   const webServer = ctx.webServer
   if (webServer === undefined) {
@@ -96,6 +106,123 @@ export function registerPanelRoutes(ctx, options) {
   }
   const disposers = []
   const reg = (route) => disposers.push(webServer.register(route))
+  const getSchedule = access.getSchedule ?? (() => ctx.get?.('schedule'))
+  const emailTaskMarkerValue = emailTaskMarker(root)
+  const fallbackTimeZone = options.emailTimeZone || localTimeZone()
+  const fallbackTime = displayDailyTime(options.emailTime || '09:00')
+
+  /** Strip internal fields before returning a schedule task to the panel. */
+  function taskSummary(task) {
+    if (!task || task.code) return null
+    const timeZone = task.kind === 'daily' ? task.timeZone : fallbackTimeZone
+    let nextRunLocal = null
+    if (typeof task.scheduledAt === 'string') {
+      try {
+        nextRunLocal = new Intl.DateTimeFormat('zh-CN', {
+          year: 'numeric', month: '2-digit', day: '2-digit',
+          hour: '2-digit', minute: '2-digit', hour12: false,
+          timeZone,
+        }).format(new Date(task.scheduledAt))
+      } catch { nextRunLocal = task.scheduledAt }
+    }
+    return {
+      id: task.id,
+      title: task.title,
+      status: task.status,
+      kind: task.kind,
+      time: task.kind === 'daily' ? displayDailyTime(task.time) : null,
+      timeZone,
+      scheduledAt: task.scheduledAt ?? null,
+      nextRunLocal,
+      updatedAt: task.updatedAt ?? null,
+    }
+  }
+
+  function scheduleTarget() {
+    const create = {}
+    if (options.sessionCwd) create.cwd = options.sessionCwd
+    if (options.agentPreset) create.agentPreset = options.agentPreset
+    return { kind: 'new', create }
+  }
+
+  function dailyTiming(time, timeZone) {
+    const normalized = normalizeDailyTime(time)
+    if (!normalized) throw Object.assign(new Error('时间格式应为 HH:mm'), { statusCode: 400 })
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone }).format()
+    } catch {
+      throw Object.assign(new Error('时区无效，请使用 IANA 时区，如 Asia/Shanghai'), { statusCode: 400 })
+    }
+    return { kind: 'daily', daily: { time: normalized, time_zone: timeZone } }
+  }
+
+  async function findManagedTask(schedule, state) {
+    if (state.taskId) {
+      try {
+        const current = await schedule.view({ id: state.taskId })
+        if (current && !current.code && typeof current.prompt === 'string' && current.prompt.includes(emailTaskMarkerValue)) {
+          return current
+        }
+      } catch { /* fall through to list search */ }
+    }
+    try {
+      const listed = await schedule.list({ limit: 500 })
+      const found = (Array.isArray(listed?.items) ? listed.items : [])
+        .find(t => typeof t?.prompt === 'string' && t.prompt.includes(emailTaskMarkerValue))
+      if (found) return found
+    } catch { /* unavailable or provider error */ }
+    return null
+  }
+
+  async function createManagedTask(schedule, time, timeZone, active) {
+    const created = await schedule.create({
+      title: EMAIL_TASK_TITLE,
+      prompt: buildEmailTaskPrompt(options, emailTaskMarkerValue),
+      timing: dailyTiming(time, timeZone),
+      target: scheduleTarget(),
+    }, undefined, AbortSignal.timeout(30000))
+    if (!created || created.code) throw new Error('创建自动化任务失败')
+    if (active) return created
+    const paused = await schedule.edit({
+      id: created.id,
+      action: 'update',
+      patch: { active: false },
+    }, undefined, AbortSignal.timeout(30000))
+    return paused && !paused.code ? paused : created
+  }
+
+  async function updateManagedTask(schedule, task, time, timeZone, active) {
+    const updated = await schedule.edit({
+      id: task.id,
+      action: 'update',
+      patch: {
+        title: EMAIL_TASK_TITLE,
+        prompt: buildEmailTaskPrompt(options, emailTaskMarkerValue),
+        timing: dailyTiming(time, timeZone),
+        target: scheduleTarget(),
+        active,
+      },
+    }, undefined, AbortSignal.timeout(30000))
+    if (updated?.code === 'schedule_not_found') throw Object.assign(new Error('自动化任务不存在'), { statusCode: 404 })
+    if (updated?.code === 'schedule_conflict') throw Object.assign(new Error('自动化任务已被其他操作修改，请刷新后重试'), { statusCode: 409 })
+    return updated
+  }
+
+  function automationPayload(task, time, timeZone) {
+    return {
+      available: true,
+      task: taskSummary(task),
+      time: displayDailyTime(time),
+      timeZone,
+      defaultTime: fallbackTime,
+      defaultTimeZone: fallbackTimeZone,
+      account: options.account,
+      root: options.root,
+      lookbackHours: options.emailLookbackHours,
+      reportDir: options.reportDir || `${options.root}/邮件整理`,
+      sessionCwd: options.sessionCwd,
+    }
+  }
 
   const getTools = () => (ctx.tools ?? ctx.get?.('tools'))
   /** Invoke a registered tool (MCP or local) directly from the host route. */
@@ -188,6 +315,112 @@ export function registerPanelRoutes(ctx, options) {
       } catch (error) {
         const status = error?.statusCode ?? 500
         return sendErr(res, status, 'settings_failed', error instanceof Error ? error.message : String(error))
+      }
+    },
+  })
+
+  // GET/POST /manuscript-desk/email-automation — review-mail workflow button and DSH Automation task.
+  reg({
+    kind: 'exact',
+    path: `${ROUTE_PREFIX}/email-automation`,
+    handler: async (req, res) => {
+      const schedule = getSchedule()
+      if (req.method === 'GET') {
+        try {
+          const state = await loadEmailAutomation(root)
+          const savedTime = state.time || fallbackTime
+          const savedTimeZone = state.timeZone || fallbackTimeZone
+          if (!schedule) {
+            return sendOk(res, {
+              available: false,
+              reason: '当前 DSH 没有启用自动化任务服务（schedule），暂时无法启动或设置定时整理。',
+              task: null,
+              time: displayDailyTime(savedTime),
+              timeZone: savedTimeZone,
+              defaultTime: fallbackTime,
+              defaultTimeZone: fallbackTimeZone,
+              account: options.account,
+              root: options.root,
+              lookbackHours: options.emailLookbackHours,
+              reportDir: options.reportDir || `${options.root}/邮件整理`,
+              sessionCwd: options.sessionCwd,
+            })
+          }
+          let task = await findManagedTask(schedule, state)
+          let changed = false
+          if (task && state.taskId !== task.id) { state.taskId = task.id; changed = true }
+          if (!task && state.taskId) { delete state.taskId; changed = true }
+          if (changed) await saveEmailAutomation(root, state)
+          let time = displayDailyTime(savedTime)
+          let timeZone = savedTimeZone
+          if (task?.kind === 'daily') {
+            time = displayDailyTime(task.time)
+            timeZone = task.timeZone
+          }
+          return sendOk(res, automationPayload(task, time, timeZone))
+        } catch (error) {
+          const status = error?.statusCode ?? 500
+          return sendErr(res, status, 'automation_failed', error instanceof Error ? error.message : String(error))
+        }
+      }
+      if (req.method !== 'POST') return sendErr(res, 405, 'method_not_allowed', 'GET or POST only')
+      try {
+        if (!schedule) {
+          return sendErr(res, 503, 'automation_unavailable', '当前 DSH 没有启用自动化任务服务（schedule）')
+        }
+        const a = parseJsonBody(await readBody(req))
+        const action = normalizeId(a.action)
+        const state = await loadEmailAutomation(root)
+        const currentTime = state.time || fallbackTime
+        const currentTimeZone = state.timeZone || fallbackTimeZone
+
+        if (action === 'run') {
+          let task = await findManagedTask(schedule, state)
+          if (!task) task = await createManagedTask(schedule, currentTime, currentTimeZone, false)
+          const ran = await schedule.run({ id: task.id }, AbortSignal.timeout(30000))
+          if (ran?.code === 'schedule_not_found') return sendErr(res, 404, 'schedule_not_found', '自动化任务不存在')
+          if (ran?.code === 'schedule_execution_pending') {
+            return sendErr(res, 409, 'execution_pending', '上一次邮件整理仍在运行，请稍后再试')
+          }
+          state.taskId = task.id
+          state.time = displayDailyTime(currentTime)
+          state.timeZone = currentTimeZone
+          await saveEmailAutomation(root, state)
+          return sendOk(res, {
+            ...automationPayload(ran, currentTime, currentTimeZone),
+            started: true,
+            sessionId: ran?.lastDelivery?.targetSessionId ?? null,
+          })
+        }
+
+        if (action === 'schedule') {
+          if (typeof a.enabled !== 'boolean') return sendErr(res, 400, 'bad_request', 'enabled 需为布尔值')
+          const time = normalizeId(a.time) || displayDailyTime(currentTime)
+          const timeZone = normalizeId(a.timeZone) || currentTimeZone
+          dailyTiming(time, timeZone)
+          let task = await findManagedTask(schedule, state)
+          if (!task && !a.enabled) {
+            state.time = displayDailyTime(time)
+            state.timeZone = timeZone
+            await saveEmailAutomation(root, state)
+            return sendOk(res, automationPayload(null, time, timeZone))
+          }
+          if (!task) {
+            task = await createManagedTask(schedule, time, timeZone, true)
+          } else {
+            task = await updateManagedTask(schedule, task, time, timeZone, a.enabled)
+          }
+          state.taskId = task.id
+          state.time = displayDailyTime(time)
+          state.timeZone = timeZone
+          await saveEmailAutomation(root, state)
+          return sendOk(res, automationPayload(task, time, timeZone))
+        }
+
+        return sendErr(res, 400, 'bad_request', 'action 必须是 run 或 schedule')
+      } catch (error) {
+        const status = error?.statusCode ?? 500
+        return sendErr(res, status, 'automation_failed', error instanceof Error ? error.message : String(error))
       }
     },
   })

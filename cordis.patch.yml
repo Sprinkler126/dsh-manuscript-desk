@@ -9,3 +9,8 @@
       #   root: '~/Manuscript Desk'
       #   account: account1
       #   folder_prefix: Manuscripts
+      #   session_cwd: '~'                 # defaults to the parent of root
+      #   agent_preset: standard
+      #   email_time: '09:00'
+      #   email_timezone: Asia/Shanghai
+      #   email_lookback_hours: 24

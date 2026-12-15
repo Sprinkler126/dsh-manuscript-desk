@@ -98,6 +98,16 @@ mcp__thunderbird__get_email_reference(message_id="<abc@example.com>", folder="IN
 
 返回 `thunderbird://` 链接，可嵌入笔记或日报，点击即跳转 Thunderbird。
 
+### 6. 邮件整理（工作台「整理邮件」按钮 / DSH 自动化任务）
+
+工作台工具栏的「整理邮件」按钮和「邮件整理」自动化任务会打开一个新的标准会话，流程如下：
+
+1. 主会话先用 `ms_list` / `ms_get` 读取稿件索引（稿号、标题、作者、审稿人邮箱）。
+2. 委派 `mail_assistant` 只读扫描配置账号的 INBOX 最近一段时间（默认 24 小时）的邮件；邮件助手只返回候选和匹配依据，不修改邮件。
+3. 主会话只对高置信度的候选调用 `ms_attach_email`；确与审稿相关但归属不确定的邮件写入报告「待人工确认」，明显无关邮件只计入「未匹配/其他」。
+4. 在稿件库的 `邮件整理/` 写入一份带时间的 Markdown 报告。
+5. 全程禁止发信、保存草稿、删除/移动/归档邮件、修改已读或星标状态。
+
 ## 硬规则（必须严格遵守）
 
 1. **禁止发送邮件**：绝对不调用 `send_email`、`send_draft`、`send_draft_via_provider` 或任何带发件语义的工具，哪怕用户提出要求。如需起草回信，只允许 `draft_email` + `save_draft_to_thunderbird`，且必须明确告知用户。
@@ -108,7 +118,7 @@ mcp__thunderbird__get_email_reference(message_id="<abc@example.com>", folder="IN
 
 4. **邮件关联须有把握**：批量关联邮件时，对于无法确定归属的邮件，必须列出并询问用户，不得猜测后静默关联。
 
-5. **写操作仅限稿件库目录**：只向稿件库的 `Manuscripts/` 目录下的文件写入，不写其他路径。
+5. **写操作仅限稿件库目录**：稿件写入 `Manuscripts/`，邮件整理报告写入 `邮件整理/`，不写其他路径。
 
 6. **邮件正文含保密信息**：调用 `get_email` 读取正文前，提醒用户邮件正文会发送给云端模型。建议优先用 `search_email`/`search_live_email`（返回主题/发件人/摘要），只在必要时才读全文。
 

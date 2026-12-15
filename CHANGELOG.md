@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.11.0
+
+- Add the **📬 整理邮件** workbench action: creates a fresh DSH session that scans recent review-related emails with `mail_assistant`, attaches only high-confidence matches, and writes a dated report under `邮件整理/`.
+- Add a **每天自动整理** option backed by DSH Automation (`@deepseek-ai/dsh-schedule`), with daily time/timezone settings and a managed-task state file.
+- Add optional `session_cwd`, `agent_preset`, `email_time`, `email_timezone` and `email_lookback_hours` settings.
+- Add local-date/time handling, explicit migration targets, and automation-route regression tests.
+
 ## 1.10.0
 
 - Add manuscript deletion from the detail modal with typed-ID confirmation; only the Markdown note is removed.
