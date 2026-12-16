@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- Breaking change for agent calls. ms_update_status requires an exact version, round, current stage and note. Preview is the default. Use apply=true to commit.
+- Add ms_update_reviewer for verified reviewer identity and round-specific responses.
+- Handle English names, email aliases, similar manuscript IDs and recommendations. Add deployment and editorial checklists.
+
 ## 1.17.0
 
 - Add single-manuscript mail analysis sessions, editor-reviewed changes and searchable decision history.

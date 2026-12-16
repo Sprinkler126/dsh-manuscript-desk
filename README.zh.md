@@ -8,7 +8,12 @@ English README: [README.md](README.md)
 
 **让其他 Agent 来部署？** 请按 [面向 Agent 的部署教程](docs/AGENT_DEPLOY.zh.md)（英文版：[AGENT_DEPLOY.md](docs/AGENT_DEPLOY.md)）逐步执行，包含安装、`mail_assistant`/Thunderbird 配置、DSH 自动化任务创建与验证。
 
-## 1.17 快速导航
+## 1.18 快速导航
+
+- **换机安装**请按[部署与验收](docs/AGENT_DEPLOY.zh.md)配置插件、可选邮箱和定时任务。
+- **请 AI 协助改稿**先看[编辑操作手册与 JSON 示例](docs/EDITOR_GUIDE.md)。本版更新工具默认只预览。旧脚本必须先用 ms_get 获取版本、轮次和阶段，明确传 apply=true 才会写入。
+- **英文稿件**保留原稿号、英文标题、作者拼写和邮箱。搜索可不区分大小写、常见重音及弯引号。写入仍需核对准确稿号与邮箱。
+
 
 [新设备部署](docs/AGENT_DEPLOY.zh.md) · [Thunderbird 接入与验收](docs/THUNDERBIRD.md) · [项目结构和数据流](docs/ARCHITECTURE.md)
 
@@ -41,7 +46,7 @@ English README: [README.md](README.md)
 - **删除稿件**：详情头部提供删除入口，确认弹窗要求输入完整稿号；只删除稿件 Markdown 笔记，不删除 Thunderbird 中的邮件或文件夹。
 - **状态管理**：新增、重命名、调整顺序和移除审稿阶段。重命名会迁移现有稿件；移除有稿件的状态时必须选择迁移目标，保存后统一迁移并追加进度记录。
 - **邮件整理**：工具栏「📬 整理邮件」按钮可立即整理一次，也可创建每日 DSH 自动化任务。每次运行会打开一个新的标准会话：读取稿件索引 → 委派 `mail_assistant` 只读扫描邮箱 → 只关联高置信度的审稿相关邮件 → 在稿件库的 `邮件整理/` 写报告，不确定的邮件进入待人工确认。
-- **Agent 工具**：`ms_new`、`ms_list`、`ms_get`、`ms_update_status`、`ms_attach_email`、`ms_detach_email`、`ms_sync_folders`。
+- **Agent 工具**：`ms_new`、`ms_list`、`ms_get`、`ms_update_status`、`ms_update_reviewer`、`ms_attach_email`、`ms_detach_email`、`ms_sync_folders`。
 - **审稿工作流 skill**：`manuscript-review-desk`，包含状态流、邮件归类规则、保密提示和硬规则。
 - **Markdown 稿件库**：每篇稿件是 `Manuscripts/` 下的 `.md` 文件，带 YAML frontmatter，可备份、版本管理，也可用 Obsidian + Dataview 打开。
 - **可选 Thunderbird 集成**：配置 `thunderbird-mcp` 后可按稿件文件夹同步审稿邮件；不配置也能使用看板、详情、状态管理和稿件工具。
@@ -193,7 +198,8 @@ emails: []
 | `ms_new` | 新建稿件笔记 |
 | `ms_list` | 列出稿件，可按状态或是否超期筛选 |
 | `ms_get` | 读取稿件、审稿人和分组邮件清单 |
-| `ms_update_status` | 更新状态/截止日期并追加进度记录 |
+| `ms_update_status` | 预览或执行正式流转、阶段更正、稿件截止或备注 |
+| `ms_update_reviewer` | 预览或登记本轮审稿人接受、拒审或回稿 |
 | `ms_attach_email` | 按稿件库内的 Message-ID 关联邮件 |
 | `ms_detach_email` | 解除邮件关联 |
 | `ms_sync_folders` | 批量同步并归类稿件文件夹中的邮件 |

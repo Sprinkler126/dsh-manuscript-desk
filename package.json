@@ -1,6 +1,6 @@
 {
   "name": "dsh-manuscript-desk",
-  "version": "1.17.0",
+  "version": "1.18.0",
   "description": "Manuscript review workbench for DeepSeek Harness: Markdown vault, kanban board, reviewers, email sync/organization, DSH automation and agent tools.",
   "license": "MIT",
   "author": "Sprinkler126",
@@ -29,6 +29,7 @@
     "analysis.js",
     "mail-task.js",
     "tools.js",
+    "editor-tools.js",
     "routes.js",
     "client.js",
     "skill.md",
@@ -43,7 +44,7 @@
     "README.zh.md"
   ],
   "scripts": {
-    "test": "node test/manifest-regression.mjs && node test/client-smoke.mjs && node test/ops-regression.mjs && node test/classify-test.mjs && node test/ui-regression.mjs && node test/routes-regression.mjs && node test/analysis-regression.mjs",
+    "test": "node test/manifest-regression.mjs && node test/client-smoke.mjs && node test/ops-regression.mjs && node test/classify-test.mjs && node test/ui-regression.mjs && node test/routes-regression.mjs && node test/analysis-regression.mjs && node test/editor-regression.mjs",
     "pack:check": "npm pack --dry-run"
   },
   "engines": {

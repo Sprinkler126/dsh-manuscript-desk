@@ -1,5 +1,8 @@
 # Agent instructions
 
+For editorial changes, read [the editor guide](docs/EDITOR_GUIDE.md) and skill.md. Resolve one exact manuscript and current round with ms_get. Use ms_update_reviewer for invitation responses and reports. Use ms_update_status for manuscript changes. Preview, apply only the authorized changes, then verify by re-reading. Do not edit the vault files directly. A reviewer recommendation does not authorize an editorial decision.
+
+
 If you are an agent asked to deploy or upgrade this plugin on a DSH instance, read:
 
 - English: [docs/AGENT_DEPLOY.md](docs/AGENT_DEPLOY.md)
@@ -16,5 +19,5 @@ Quick rules for deployment agents:
 5. Create/update the automation task through the workbench API or UI (`POST /manuscript-desk/email-automation` with `action: "schedule"`), not with the generic `schedule_create` tool. The workbench owns the prompt marker and `<vault>/email-automation.json` task id.
 6. Ensure the vault is inside `session_cwd` (or a writable workspace) so the new session can write its report under `邮件整理/`.
 7. Before removing the bundle, pause/delete its "审稿工作台 · 邮件整理" DSH Automation task.
-8. This workflow is read-only toward mailboxes: never send, draft, delete, move, archive or flag mail. Never request or expose mailbox credentials.
+8. During installation and deployment checks use a read-only mailbox profile: never send, draft, delete, move, archive or flag mail. Never request or expose mailbox credentials.
 9. Verify an actual run: new session created, `ms_list`/`mail_assistant` called, report file written, and no unintended mailbox changes. Task existence alone is not execution proof.

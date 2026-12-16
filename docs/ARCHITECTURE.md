@@ -7,6 +7,7 @@
 | package.json、cordis.patch.yml、index.js | 插件标识、服务注入、工具和 Web 路由注册 |
 | client.js | DSH 工作台、详情和操作表单、待办、邮件中心、统计 |
 | routes.js | /manuscript-desk 下的面板 API、阶段迁移、调度任务、宿主工具调用 |
+| editor-tools.js | AI 协助修改的版本、轮次、身份校验与预览，复用 workflow.js 的状态流转 |
 | tools.js、skill.md | Agent 工具参数和输出、操作规程 |
 | workflow.js | 待办聚合、统计、阶段动作、历史更正、审稿人校验 |
 | ops.js、storage.js | Markdown 读写、配置、版本检查、文件锁与原子替换 |

@@ -252,7 +252,7 @@ body[data-ds-dark-theme] .msd-modal{background:#1a1c23}
 .msd-modal-top{display:flex;align-items:flex-start;gap:12px;padding:16px 20px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.12));flex-shrink:0}
 .msd-modal-title-block{flex:1;min-width:0}
 .msd-modal-id{font-size:10.5px;color:var(--dsw-alias-label-secondary,gray);margin-bottom:3px;font-variant-numeric:tabular-nums}
-.msd-modal-title{font-size:16px;font-weight:700;word-break:break-all;line-height:1.3}
+.msd-modal-title{font-size:16px;font-weight:700;overflow-wrap:anywhere;line-height:1.3}
 .msd-modal-journal{font-size:12px;color:var(--dsw-alias-label-secondary,gray);margin-top:2px}
 .msd-modal-close{font-size:18px;line-height:1;cursor:pointer;padding:3px 8px;border:none;background:none;color:var(--dsw-alias-label-secondary,gray);border-radius:6px;flex-shrink:0;margin-top:-3px}
 .msd-modal-close:hover{background:rgba(128,128,128,.15);color:inherit}
@@ -291,7 +291,7 @@ body[data-ds-dark-theme] .msd-info-cell{background:rgba(255,255,255,.04);border-
 .msd-rv-card{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.18));border-radius:9px;overflow:hidden}
 .msd-rv-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--dsw-alias-bg-inset,rgba(128,128,128,.04))}
 .msd-rv-name{font-size:13px;font-weight:600;flex:1;min-width:0}
-.msd-rv-affil{font-size:11px;color:var(--dsw-alias-label-secondary,gray);margin-top:1px}
+.msd-rv-affil{overflow-wrap:anywhere;font-size:11px;color:var(--dsw-alias-label-secondary,gray);margin-top:1px}
 .msd-rv-status{font-size:11px;padding:2px 8px;border-radius:5px;white-space:nowrap;font-weight:500}
 .msd-rv-status[data-s="已回稿"]{background:rgba(34,197,94,.12);color:#15803d}
 .msd-rv-status[data-s="已接受"]{background:rgba(59,130,246,.12);color:#1d4ed8}
@@ -516,12 +516,14 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
     function isClosedStatus(status) { return (store.get().closed || ['录用','退稿']).includes(status) }
 
+    const searchText = value=>String(value ?? '').normalize('NFKD').replace(/\p{M}/gu,'')
+      .replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-').replace(/\s+/g,' ').trim().toLowerCase()
     function matchAll(m, q, filters) {
-      const lq = (q || '').toLowerCase()
+      const lq = searchText(q)
       if (lq) {
         const hay = [m.manuscript_id, m.title, m.authors, m.journal, m.category, m.status,
-          ...(m.tags || []), ...(m.reviewer_summary || []).map(r => r.name)]
-        if (!hay.some(v => v && String(v).toLowerCase().includes(lq))) return false
+          ...(m.tags || []), ...(m.reviewer_summary || []).flatMap(r => [r.name,r.email])]
+        if (!hay.some(v => v && searchText(v).includes(lq))) return false
       }
       if (filters.length === 0) return true
       return filters.every(f => (m.tags || []).some(t => String(t).toLowerCase() === f) || String(m.journal ?? '').toLowerCase() === f || String(m.category ?? '').toLowerCase() === f)
@@ -850,7 +852,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                 }, opening ? '打开中…' : '打开整理会话')),
               h('div', { className: 'msd-mail-schedule' },
                 h('div', { className: 'msd-mail-section-title' }, '定时自动整理'),
-                state.needsRefresh && h('div',{className:'msd-warnbar'},'当前定时任务仍使用旧规则。点击立即整理或保存定时设置，将更新此任务并启用自动归档。'),
+                state.needsRefresh && h('div',{className:'msd-warnbar'},'当前定时任务仍使用旧规则。点击「立即整理一次」或「保存定时设置」更新任务规则。'),
                 h('div', { className: `msd-mail-task${task && task.status === 'active' ? ' active' : ''}` }, taskLine),
                 h('label', { className: 'msd-check-row' },
                   h('input', {
@@ -1409,7 +1411,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
     function WorkList({ view, st, open, switchView, search }) {
       const mail = st.pending || []
-      const matches = t => String(t || '').toLowerCase().includes(search.trim().toLowerCase())
+      const matches = t => searchText(t).includes(searchText(search))
       const rows = new Map(st.rows.map(m => [m.id,m]))
       const tasks = (st.tasks || []).filter(t => matchAll(rows.get(t.id),search,[]) || matches(t.reason) || matches(t.deadline) || matches(t.group))
       const items = mail.filter(m => [m.subject,m.reason,m.manuscript_id].some(matches))
@@ -1632,7 +1634,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         if (actions[0].action==='accept') await reload()
         setBusy(false)
       }
-      const matches=(...values)=>values.join(' ').toLowerCase().includes(search.trim().toLowerCase())
+      const matches=(...values)=>searchText(values.join(' ')).includes(searchText(search))
       const list=data.candidates.filter(c=>matches(c.id,c.title))
       const pending=list.filter(c=>!c.running)
       const cards=data.cards.filter(c=>(!date || c.day===date || c.handledDay===date) &&

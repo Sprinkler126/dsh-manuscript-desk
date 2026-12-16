@@ -148,7 +148,7 @@ export function transition(meta, flow, settings) {
     (reason?' · '+reason:'')+(meta.due?' · 截止 '+meta.due:'')
 }
 
-function validateDate(s) {
+export function validateDate(s) {
   const time = Date.parse(s)
   check(/^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(time) && new Date(time).toISOString().startsWith(s),'日期无效')
 }

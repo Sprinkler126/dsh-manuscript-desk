@@ -104,7 +104,7 @@ export async function saveEmailAutomation(root, state) {
 function unquoteScalar(s) {
   if (!s) return s
   if (s.startsWith('"') && s.endsWith('"')) return JSON.parse(s)
-  if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) return s.slice(1, -1)
+  if (s.startsWith("'") && s.endsWith("'")) return s.slice(1, -1).replaceAll("''","'")
   if (s === 'true') return true
   if (s === 'false') return false
   if (s === 'null' || s === '~') return null
@@ -423,7 +423,7 @@ export async function listManuscripts(root) {
           reviewer_count: reviewers.length,
           reviewer_overdue: overdueReviewers,
           reviewer_summary: reviewers.map(r => ({
-            reviewer_id: r.reviewer_id, name: r.name, withdrawn:r.withdrawn, invited_date: r.invited_date, submitted: r.submitted,
+            reviewer_id: r.reviewer_id, name: r.name, email:r.email, withdrawn:r.withdrawn, invited_date: r.invited_date, submitted: r.submitted,
             status: r.status,
             due_date: r.due_date,
           })),

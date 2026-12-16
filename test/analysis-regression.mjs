@@ -49,13 +49,19 @@ for (const job of jobs) {
   const input=JSON.parse((await invoke('ms_analysis_input',job)).text)
   assert.equal(input.history.previous[0].decision,'大修')
   assert.ok(input.emails.every(m=>m.body.includes(job.manuscript_id)))
-  const results=input.emails.map(({index})=>({index,basis:'要求补实验',next:'核对数据',action:'已回稿',recommendation:'大修'}))
+  const results=input.emails.map(({index})=>({index,basis:'Additional experiments requested',next:'核对数据',action:'Review Submitted',recommendation:'Major Revision'}))
+  if(job.manuscript_id===second) {
+    results[0].recommendation='Reject'
+    results[1].action='Invitation Accepted'
+  }
   await assert.rejects(invoke('ms_analysis_submit',{...job,results:results.slice(1)}))
   await invoke('ms_analysis_submit',{...job,results})
   await assert.rejects(invoke('ms_analysis_submit',{...job,results}))
 }
 const list=await api()
 assert.equal(list.cards.length,4)
+assert.equal(list.cards.find(c=>c.id===second && c.label==='A').patch.recommendation,'退稿')
+assert.ok(list.cards.some(c=>c.id===second && c.kind==='note'))
 assert.equal(list.candidates.length,0)
 const [a,b]=list.cards.filter(c=>c.id===first).sort((a,b)=>a.label.localeCompare(b.label))
 const read=()=>readManuscript(root,first)

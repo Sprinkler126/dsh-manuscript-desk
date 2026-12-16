@@ -377,6 +377,9 @@ check('flag mismatch surfaces before writing',String(await failFiling()).include
   !(await ops.readManuscript(root,'MS-Flat')).meta.emails.some(m=>m.id==='<inbox-1>'))
 mailboxes['MS-Flat'][0].unread=true
 syncCalls.length=0
+inboxMail.subject='Re: MS-3 reviewer report'
+check('other manuscript in subject blocks filing',String(await failFiling()).includes('稿号') && !syncCalls.length)
+inboxMail.subject='MS-Flat'
 const filed=await fileOne()
 check('file verified unread mail via move only',filed.text.includes('未读') && syncCalls.length===2 &&
   syncCalls[0].name==='MS-Flat' && syncCalls[1].action==='move' && syncCalls[1].references[0]==='live-1')

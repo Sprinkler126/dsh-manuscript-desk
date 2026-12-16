@@ -18,7 +18,7 @@ check('license declared', pkg.license === 'MIT' && existsSync(join(root, 'LICENS
 check('bundle patch declared', pkg.dsh?.bundle?.patch === './cordis.patch.yml')
 check('client manifest declared', pkg.dsh?.client?.inject?.includes('slots'))
 check('runtime files included',
-  ['index.js', 'ops.js', 'workflow.js', 'storage.js', 'thunderbird.js', 'mail.js', 'analysis.js', 'mail-task.js', 'tools.js', 'routes.js', 'client.js', 'skill.md', 'cordis.patch.yml', 'icon.svg']
+  ['index.js', 'ops.js', 'workflow.js', 'storage.js', 'thunderbird.js', 'mail.js', 'analysis.js', 'mail-task.js', 'tools.js', 'editor-tools.js', 'routes.js', 'client.js', 'skill.md', 'cordis.patch.yml', 'icon.svg']
     .every(f => Array.isArray(pkg.files) && pkg.files.includes(f)))
 check('locale and examples included',
   pkg.files.includes('locale/*.json') && pkg.files.includes('examples') && pkg.files.includes('test'))
@@ -26,7 +26,10 @@ check('READMEs included', existsSync(join(root, 'README.md')) && pkg.files.inclu
 check('agent deployment docs included',
   pkg.files.includes('docs') && pkg.files.includes('AGENTS.md')
   && existsSync(join(root, 'docs', 'AGENT_DEPLOY.md'))
-  && existsSync(join(root, 'docs', 'AGENT_DEPLOY.zh.md')))
+  && existsSync(join(root, 'docs', 'AGENT_DEPLOY.zh.md'))
+  && existsSync(join(root, 'docs', 'EDITOR_GUIDE.md')))
+const examples=[...read('docs/EDITOR_GUIDE.md').matchAll(/```json\s+([\s\S]*?)```/g)].map(m=>JSON.parse(m[1]))
+check('editor examples are guarded previews',examples.length===3 && examples.every(x=>x.revision && x.round && x.expected_status && x.apply===false))
 
 const patch = read('cordis.patch.yml')
 check('patch names public package', patch.includes("name: 'dsh-manuscript-desk'"))
@@ -37,7 +40,7 @@ const client = read('client.js')
 check('client module id matches package', client.includes("id: 'dsh-manuscript-desk'"))
 check('client has no local package id', !client.includes('@local/'))
 check('no personal/developer paths in runtime',
-  !['index.js', 'ops.js', 'workflow.js', 'storage.js', 'thunderbird.js', 'mail.js', 'analysis.js', 'mail-task.js', 'tools.js', 'routes.js', 'client.js', 'skill.md', 'cordis.patch.yml']
+  !['index.js', 'ops.js', 'workflow.js', 'storage.js', 'thunderbird.js', 'mail.js', 'analysis.js', 'mail-task.js', 'tools.js', 'editor-tools.js', 'routes.js', 'client.js', 'skill.md', 'cordis.patch.yml']
     .some(f => /D:[\\/]Project|C:[\\/]Users|1692629591|liuha/i.test(read(f))))
 
 for (const locale of ['en', 'zh']) {

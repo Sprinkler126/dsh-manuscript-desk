@@ -222,7 +222,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
       available: true,
       task: taskSummary(task),
       autoFile: options.autoFile === true,
-      needsRefresh: Boolean(options.autoFile && task && !task.prompt?.includes('ms_file_email')),
+      needsRefresh: Boolean(task && task.prompt !== buildEmailTaskPrompt(options,emailTaskMarkerValue)),
       time: displayDailyTime(time),
       timeZone,
       defaultTime: fallbackTime,
@@ -648,6 +648,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         } catch (e) { if (e.code !== 'ENOENT') throw e }
 
         const statuses = await loadStatuses(root)
+        if (a.status && !statuses.includes(a.status)) return sendErr(res,400,'bad_request','无效的稿件阶段')
         const created = await callTool('ms_new', {
           manuscript_id: id,
           title,

@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { atomic, locked, optional, conflict } from './storage.js'
 import { loadSettings, manuscriptIds, todayString, readManuscript, writeManuscript, appendProgressLine, normalizeMessageId } from './ops.js'
 import { check, editorialState, editReviewer } from './workflow.js'
-import { flatFolderAllowed, addresses } from './thunderbird.js'
+import { flatFolderAllowed, addresses, subjectConflict } from './thunderbird.js'
 
 function hasMail(meta, id) {
   return [...(meta.rounds || []), meta].some(round =>
@@ -126,7 +126,8 @@ export async function fileInboxMail(options,a,call) {
   const id = String(a.manuscript_id || '').trim()
   const mid = normalizeMessageId(a.message_id)
   check(options.autoFile && options.flatFolders && account && id && mid && a.reference,'缺少自动归档配置或邮件标识')
-  check(flatFolderAllowed(id,folderPrefix) && (await manuscriptIds(root)).includes(id),'稿号不匹配或目录不可用')
+  const ids=await manuscriptIds(root)
+  check(flatFolderAllowed(id,folderPrefix) && ids.includes(id),'稿号不匹配或目录不可用')
   const {meta} = await readManuscript(root,id)
   const search = async folder=>{
     const page = await call('mcp__thunderbird__search_live_email',{account,folder,limit:100})
@@ -137,6 +138,7 @@ export async function fileInboxMail(options,a,call) {
   }
   const source = await search('INBOX')
   check(source.reference===a.reference,'原邮件引用已失效')
+  check(!subjectConflict(source.subject,id,ids),'邮件主题包含其他稿号或修订后缀，请人工确认')
   check(!meta.rounds?.length || (meta.started && source.date?.slice(0,10)>=meta.started),'非本轮邮件，请人工确认')
   const taken = await withMail(root,async items=>items.some(i=>i.id===mid) ||
     (await ownersOf(root,new Set([mid]))).has(mid))

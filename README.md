@@ -6,7 +6,12 @@
 
 **Deploying with an AI agent?** Follow the step-by-step [Agent deployment playbook](docs/AGENT_DEPLOY.md) (also available in [中文](docs/AGENT_DEPLOY.zh.md)); it covers installation, `mail_assistant`/Thunderbird setup, DSH Automation scheduling and verification.
 
-## Version 1.17
+## Version 1.18
+
+[Editor and AI operations guide](docs/EDITOR_GUIDE.md) · [Deployment and upgrade](docs/AGENT_DEPLOY.md)
+
+**Migration for agent callers.** Use ms_get to retrieve the exact manuscript ID, revision, round and current status. ms_update_status and ms_update_reviewer preview by default. Pass apply=true only for authorized changes and re-read to verify. Never convert a reviewer recommendation into an editorial decision.
+
 
 [Deployment](docs/AGENT_DEPLOY.md) · [Thunderbird setup (中文)](docs/THUNDERBIRD.md) · [Architecture (中文)](docs/ARCHITECTURE.md)
 
@@ -19,7 +24,7 @@ Today's tasks and ms_today share one card per manuscript, sorted by priority the
 - **Delete manuscript** — available from the detail header. The confirmation dialog requires typing the full manuscript ID. Only the Markdown note is deleted; Thunderbird emails and folders are not touched.
 - **Status manager** — add, rename, reorder, and remove review stages. Renaming migrates existing manuscripts. Removing a non-empty stage requires choosing a migration target; manuscripts are moved and a progress entry is appended.
 - **Email organization** — the **📬 整理邮件** toolbar button opens a panel for a one-off run or a daily DSH Automation task. Each run opens a fresh standard session, builds a manuscript index, delegates a read-only mailbox scan to `mail_assistant`, attaches only high-confidence matches, records uncertain matches as manual follow-ups, and writes a report under `邮件整理/`.
-- **Agent tools** — `ms_new`, `ms_list`, `ms_get`, `ms_update_status`, `ms_attach_email`, `ms_detach_email`, and `ms_sync_folders`.
+- **Agent tools** — `ms_new`, `ms_list`, `ms_get`, `ms_update_status`, `ms_update_reviewer`, `ms_attach_email`, `ms_detach_email`, and `ms_sync_folders`.
 - **Review workflow skill** — `manuscript-review-desk`, with status workflow rules, safety rules, and email classification conventions.
 - **Markdown vault** — every manuscript is a `.md` file with YAML frontmatter under `Manuscripts/`, so the vault can be backed up, versioned, or opened in Obsidian with Dataview.
 - **Optional Thunderbird integration** — configure `thunderbird-mcp` to import review emails into per-manuscript folders. Email sync is not required for the board, notes, or status workflow.
@@ -164,7 +169,8 @@ emails: []
 | `ms_new` | Create a manuscript note |
 | `ms_list` | List manuscripts; filter by status or overdue |
 | `ms_get` | Read one manuscript with reviewers and grouped email lists |
-| `ms_update_status` | Change status/due date and append a progress entry |
+| `ms_update_status` | Preview or apply a workflow action, stage correction, due date or progress entry |
+| `ms_update_reviewer` | Preview or record a current reviewer response or report |
 | `ms_attach_email` | Associate an email by Message-ID within the vault |
 | `ms_detach_email` | Remove an email association |
 | `ms_sync_folders` | Batch import and classify emails from manuscript folders |

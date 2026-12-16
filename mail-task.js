@@ -62,9 +62,9 @@ export function buildEmailTaskPrompt(options, marker) {
      * 只读：禁止发送、起草、删除、移动、归档，禁止修改已读/星标状态。
      * 扫描 INBOX 最近 ${lookback} 小时（约 ${lookback} 小时内到达的邮件，已读未读都看）。建议调用 \`search_live_email\` 取最近最多 100 封，再按邮件时间自行筛选；服务端 \`since\` 过滤可能不可靠。只取最新 100 封并说明是否截断。
      * 给出稿件索引：每篇稿件的稿号、标题、作者、审稿人姓名与邮箱。只匹配与这些稿件相关的邮件。
-     * 只把**有审稿线索**的邮件放进 candidates：主题/正文/发件人出现稿号、稿件标题或作者、审稿人姓名或邮箱，或出现“审稿/投稿/外审/返修/终审/录用/退稿/修改稿”等线索。招聘、营销、订阅、社交、CI 通知等明显与稿件无关的邮件不要放进 candidates，只计入 unrelated_count。
+     * 只把**有审稿线索**的邮件放进 candidates：主题/正文/发件人出现稿号、稿件标题或作者、审稿人姓名或邮箱，或出现“审稿/投稿/外审/返修/终审/录用/退稿/修改稿”等线索。英文线索包括 Invitation to Review、Reviewer Report、Decision Letter、Major/Minor Revision、Revised Manuscript、Response to Reviewers。保留稿号与英文原名，忽略 Re:/Fwd: 前缀、签名和引用的旧讨论，不把邀请当成接受。区分相似稿号、修订后缀以及同名审稿人；多个稿号、只凭姓名、缺少明确证据一律待确认。招聘、营销、订阅、社交、CI 通知等明显与稿件无关的邮件不要放进 candidates，只计入 unrelated_count。
      * 对每封候选邮件返回：实时搜索的原始 reference、message_id、folder、subject、date（YYYY-MM-DD）、direction（inbound/outbound，无法判断用 inbound）、from、to、cc、建议的 manuscript_id、置信度 high/medium/low、匹配依据。
-     * 高置信度必须同时满足：主题或正文明确出现精确稿号；或发件人是某稿的审稿人邮箱且主题/正文能指向那一篇稿件。只凭“这个发件人是审稿人”而无法区分具体稿件时，只能给 medium/low。
+     * 仅在唯一命中时给高置信度：主题或正文明确出现精确稿号；或发件人是某稿的审稿人邮箱且主题/正文能指向那一篇稿件。只凭“这个发件人是审稿人”而无法区分具体稿件时，只能给 medium/low。
      * 不确定就不要猜；不要改写任何邮件或稿件。
      * 返回一个 JSON 对象（放在代码块里）：\`{ scanned, truncated, window: { from, to }, unrelated_count, candidates: [...] }\`。
 3. 收到邮件助手结果后：

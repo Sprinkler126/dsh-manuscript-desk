@@ -23,7 +23,20 @@ export function hostTools(ctx) {
 
 // Host-visible MCP tools only. The scheduled assistant runs in a different session.
 export function addresses(header) {
-  return new Set(String(header || '').toLowerCase().match(/[^\s,;<>"]+@[^\s,;<>"]+/g) || [])
+  const value=String(header || '').toLowerCase().replace(/\bmailto:/g,'')
+  // Ignore quoted display names. Keep apostrophes and plus tags in mailbox names.
+  const raw=value.replace(/"(?:[^"\\]|\\.)*"\s*(?=<)/g,'')
+  return new Set(raw.match(/[^\s,;<>":()@]+@[^\s,;<>":()@]+/g) || [])
+}
+
+// Refuse conflicting IDs and prefix-only matches (e.g. J-10 vs J-100 or J-10.R1).
+export function subjectConflict(subject,id,ids) {
+  const text=String(subject || '').toLowerCase()
+  const wanted=id.toLowerCase()
+  const tokens=new Set(text.match(/[a-z0-9]+(?:[._-][a-z0-9]+)*/g) || [])
+  if (ids.some(other=>other!==id && /\d/.test(other) && tokens.has(other.toLowerCase()))) return true
+  if (!/\d/.test(wanted) || tokens.has(wanted)) return false
+  return [...tokens].some(t=>t.startsWith(wanted))
 }
 
 // IMAP returns newest UIDs, which need not be ordered by the Date header.
