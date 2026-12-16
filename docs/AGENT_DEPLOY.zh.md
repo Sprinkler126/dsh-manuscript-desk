@@ -114,7 +114,7 @@ dsh
 
 ### 「🔄 同步邮件」按钮
 
-「同步邮件」和自动创建 `Manuscripts.*` 文件夹是通过 Host 工具注册表调用 `mcp__thunderbird__*`，与 `mail_assistant` 是两条链路。用户需要这些功能时，额外配置 host 可见的 MCP 行，例如 [`examples/cordis.thunderbird-mcp.example.yml`](../examples/cordis.thunderbird-mcp.example.yml)。邮件整理工作流本身不依赖这条 host 行。
+「同步邮件」和自动创建 `Manuscripts.*` 文件夹是通过 Host 工具注册表调用 `mcp__thunderbird__*`，与 `mail_assistant` 是两条链路。用户需要这些功能时，额外配置 host 可见的 MCP 行，例如 [`examples/cordis.thunderbird-mcp.example.yml`](../examples/cordis.thunderbird-mcp.example.yml)。启用自动归档时，整理流程也依赖宿主工具。
 
 ## 3. 稿件库与会话工作目录
 
@@ -179,9 +179,9 @@ curl -s -X POST "$DSH_WEB_URL/manuscript-desk/email-automation" \
 1. 在 `session_cwd` 中新建标准会话（标题类似 `审稿工作台 · 邮件整理 · YYYY-MM-DD HH:mm`）。
 2. 主会话用 `ms_list` / `ms_get` 读取稿件索引。
 3. 委派 `mail_assistant` 只读扫描配置账号 INBOX 最近一个时间窗口。助手返回 JSON 对象：扫描数、截断标记、时间窗口、`unrelated_count`、候选列表。
-4. 仅对 `high` 置信度且归属明确的候选调用 `ms_attach_email`。`medium`/`low` 且确与审稿相关的通过 ms_queue_email 进入「待人工确认」；明显无关邮件只计入「未匹配/其他」。
+4. 仅对 `high` 置信度且归属明确的候选调用 `ms_attach_email`，开启自动归档后改用 `ms_file_email`。`medium`/`low` 且确与审稿相关的通过 ms_queue_email 进入「待人工确认」；明显无关邮件只计入「未匹配/其他」。
 5. 写入 `<稿件库>/邮件整理/YYYY-MM-DD_HHmm.md`。
-6. 不发信、不保存草稿、不删除/移动/归档邮件、不修改已读/星标。
+6. 不发信、不保存草稿、不删除邮件，仅启用自动归档时移动邮件、不修改已读/星标。
 
 ## 6. 详细验证步骤
 

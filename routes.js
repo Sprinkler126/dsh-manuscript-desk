@@ -1,7 +1,7 @@
-import { syncThunderbird } from './thunderbird.js'
+import { hostTools, flatFolderAllowed, syncThunderbird } from './thunderbird.js'
 import { locked, conflict } from './storage.js'
 import { correctHistory, recommendations, editorialState, transition, overview, editReviewer, updateRound, check } from './workflow.js'
-import { pending,queueMail,changeMail } from './mail.js'
+import { pending,queueMail,changeMail,syncFolders } from './mail.js'
 import { join } from 'node:path'
 /**
  * Host-side HTTP API for the manuscript panel: /manuscript-desk/* JSON
@@ -12,6 +12,7 @@ import { join } from 'node:path'
  */
 import {
   DEFAULT_STATUSES,
+  manuscriptIds,
   readManuscript,
   writeManuscript,
   listManuscripts,
@@ -219,6 +220,8 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     return {
       available: true,
       task: taskSummary(task),
+      autoFile: options.autoFile === true,
+      needsRefresh: Boolean(options.autoFile && task && !task.prompt?.includes('ms_file_email')),
       time: displayDailyTime(time),
       timeZone,
       defaultTime: fallbackTime,
@@ -231,26 +234,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     }
   }
 
-  const getTools = () => (ctx.tools ?? ctx.get?.('tools'))
-  /** Invoke a registered tool (MCP or local) directly from the host route. */
-  const callTool = async (name, args) => {
-    const tools = getTools()
-    const def = tools?.get?.(name)
-    if (!def || typeof def.execute !== 'function') {
-      throw new Error(`工具不可用：${name}（请确认 thunderbird MCP 已连接）`)
-    }
-    const value = await def.execute(args, { signal: AbortSignal.timeout(180000) })
-    if (value?.isError) throw new Error(value.content?.find(b=>b.type==='text')?.text || name+' 执行失败')
-    // MCP tools return { content: [{ type: 'text', text: <JSON> }], structuredContent? }
-    if (value?.structuredContent != null) return value.structuredContent
-    if (Array.isArray(value?.content)) {
-      const tx = value.content.find(b => b && b.type === 'text')?.text
-      if (typeof tx === 'string') {
-        try { return JSON.parse(tx) } catch { return tx }
-      }
-    }
-    return value
-  }
+  const callTool = hostTools(ctx)
 
   reg({
     kind: 'exact', path: ROUTE_PREFIX + '/mail-review',
@@ -422,6 +406,11 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         if (action === 'run') {
           let task = await findManagedTask(schedule, state)
           if (!task) task = await createManagedTask(schedule, currentTime, currentTimeZone, false)
+          const prompt = buildEmailTaskPrompt(options,emailTaskMarkerValue)
+          if (task.prompt !== prompt) {
+            const saved = await schedule.edit({id:task.id,action:'update',patch:{prompt}},undefined,AbortSignal.timeout(30000))
+            if (saved?.prompt !== prompt) throw new Error('整理规则未更新，请重新保存定时设置')
+          }
           const ran = await schedule.run({ id: task.id }, AbortSignal.timeout(30000))
           if (ran?.code === 'schedule_not_found') return sendErr(res, 404, 'schedule_not_found', '自动化任务不存在')
           if (ran?.code === 'schedule_execution_pending') {
@@ -660,10 +649,11 @@ export function registerPanelRoutes(ctx, options, access = {}) {
 
         // Best-effort: create the manuscript's Thunderbird folder.
         const prefix = options.folderPrefix || 'Manuscripts'
-        const folderName = `${prefix}.${id}`
+        const folderName = options.flatFolders ? id : `${prefix}.${id}`
         let folderCreated = false
         let folderWarning = null
         try {
+          if (options.flatFolders && !flatFolderAllowed(id,prefix)) throw new Error('稿号与系统目录或旧版前缀冲突')
           const createdFolder = await callTool('mcp__thunderbird__create_folder', { name: folderName, account: options.account || 'account1' })
           if (typeof createdFolder?.created !== 'boolean') throw new Error('Thunderbird 未确认创建结果')
           folderCreated = createdFolder.created
@@ -714,7 +704,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     },
   })
 
-  // POST /manuscript-desk/sync — scan Thunderbird Manuscripts.* folders and sync mails.
+  // POST /manuscript-desk/sync — scan Thunderbird manuscript folders and sync mails.
   reg({
     kind: 'exact',
     path: `${ROUTE_PREFIX}/sync`,
@@ -725,7 +715,11 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const account = normalizeId(a.account) || options.account || 'account1'
         const prefix = normalizeId(a.folder_prefix) || options.folderPrefix || 'Manuscripts'
 
-        return sendOk(res, await syncThunderbird(callTool,account,prefix))
+        const flatIds = options.flatFolders
+          ? new Set((await manuscriptIds(options.root)).filter(id=>flatFolderAllowed(id,prefix)))
+          : null
+        return sendOk(res, await syncThunderbird(callTool,account,prefix,flatIds,
+          (entries,complete)=>syncFolders(root,prefix,entries,false,complete && options.flatFolders && account===options.account && prefix===options.folderPrefix)))
       } catch (error) {
         return sendErr(res, 500, 'sync_failed', error instanceof Error ? error.message : String(error))
       }

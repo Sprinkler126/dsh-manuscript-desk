@@ -1,3 +1,26 @@
+export function hostTools(ctx) {
+  const getTools = () => (ctx.tools ?? ctx.get?.('tools'))
+  /** Invoke a registered tool (MCP or local) directly from the host route. */
+  return async (name, args) => {
+    const tools = getTools()
+    const def = tools?.get?.(name)
+    if (!def || typeof def.execute !== 'function') {
+      throw new Error(`工具不可用：${name}（请确认 thunderbird MCP 已连接）`)
+    }
+    const value = await def.execute(args, { signal: AbortSignal.timeout(180000) })
+    if (value?.isError) throw new Error(value.content?.find(b=>b.type==='text')?.text || name+' 执行失败')
+    // MCP tools return { content: [{ type: 'text', text: <JSON> }], structuredContent? }
+    if (value?.structuredContent != null) return value.structuredContent
+    if (Array.isArray(value?.content)) {
+      const tx = value.content.find(b => b && b.type === 'text')?.text
+      if (typeof tx === 'string') {
+        try { return JSON.parse(tx) } catch { return tx }
+      }
+    }
+    return value
+  }
+}
+
 // Host-visible MCP tools only. The scheduled assistant runs in a different session.
 export function addresses(header) {
   return new Set(String(header || '').toLowerCase().match(/[^\s,;<>"]+@[^\s,;<>"]+/g) || [])
@@ -40,14 +63,20 @@ async function readFolder(call, account, folder, errors) {
   return [...headers.values()]
 }
 
-export async function syncThunderbird(call, account, prefix) {
+// A bare manuscript ID must never turn a system mailbox into a manuscript.
+export function flatFolderAllowed(id,prefix) {
+  return !/^(inbox|sent|sent mail|sent items|drafts|trash|deleted items|junk|spam|archives?|outbox|all mail)$/i.test(id)
+    && !id.includes('/') && !id.startsWith(prefix+'.')
+}
+
+export async function syncThunderbird(call, account, prefix, flatIds = null, apply = null) {
   const listing = await call('mcp__thunderbird__imap_list_folders', { account })
   if (listing?.account_id && listing.account_id!==account) throw new Error('Thunderbird 返回的账号与配置不一致')
   if (!Array.isArray(listing?.folders)) throw new Error('Thunderbird 未返回文件夹列表，请检查账号和 MCP 配置')
   const folders = listing.folders.map(f => typeof f === 'string' ? f : f?.folder)
-    .filter(f => f && (f.startsWith(prefix + '.') || f.startsWith(prefix + '/')))
+    .filter(f => f && (flatIds?.has(f) || f.startsWith(prefix + '.') || f.startsWith(prefix + '/')))
   const errors = []
-  if (!folders.length) errors.push('没有匹配的文件夹，请检查账号和前缀 '+prefix)
+  if (!folders.length) errors.push(flatIds ? '没有匹配的文件夹，请核对邮箱账号和稿号' : '没有匹配的文件夹，请检查账号和前缀 '+prefix)
   let own = []
   try {
     const { accounts } = await call('mcp__thunderbird__list_accounts', {})
@@ -67,12 +96,13 @@ export async function syncThunderbird(call, account, prefix) {
         const direction = own.some(addr => senders.has(addr)) ? 'outbound' : 'inbound'
         return {message_id,subject,date,from,to,cc,direction}
       })
-      entries.push({folder, emails})
+      entries.push({folder, emails, manuscript_id:flatIds?.has(folder) ? folder : undefined})
     } catch (e) {
       errors.push('搜索 '+folder+' 失败：'+e.message)
     }
   }
   if (folders.length && !entries.length) throw new Error(errors.join('；'))
-  const result = await call('ms_sync_folders',{folders:entries,folder_prefix:prefix})
+  const result = apply ? await apply(entries,errors.length===0)
+    : await call('ms_sync_folders',{folders:entries,folder_prefix:prefix})
   return {...result, errors:[...(result.errors || []),...errors], folders}
 }

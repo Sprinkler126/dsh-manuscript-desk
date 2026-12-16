@@ -109,8 +109,8 @@ The workbench's **📬 整理邮件** action does not read IMAP directly. It cre
 ### Folder sync and machine setup
 
 1. On the DSH host, configure an IMAP account in Thunderbird. Find its profile folder containing prefs.js. With uv installed, run `uv tool install thunderbird-mcp==0.5.0` ([upstream package](https://pypi.org/project/thunderbird-mcp/0.5.0/)). Resolve the executable with `(Get-Command thunderbird-mcp).Source` or `command -v thunderbird-mcp`. Set TB_PROFILE to that directory and run `tbmail accounts` locally. Match the actual account ID across TB_ACCOUNT and the plugin account option. Configure authentication under the same OS user using the [upstream guide](https://github.com/simonjamescarroll/thunderbirdmcp).
-2. Apply the [host row](../examples/cordis.thunderbird-mcp.example.yml) via DSH configuration. Replace both absolute paths and account ID. Keep serverName thunderbird. Avoid duplicate instances in the same scope. The host must expose list_accounts, imap_list_folders and search_live_email under mcp__thunderbird__. The organizer alone does not need this row.
-3. The read-only example cannot create folders. Create Manuscripts.TEST-001 or Manuscripts/TEST-001 on IMAP manually. To opt into automatic dot-separated folder creation on panel creation only, set TB_MCP_PROFILE=full, TB_MCP_TOOLSETS=core,organize and TB_MCP_TOOLS=list_accounts,imap_list_folders,search_live_email,create_folder on the host row only. Keep the assistant read-only.
+2. Apply the [host row](../examples/cordis.thunderbird-mcp.example.yml) via DSH configuration. Replace both absolute paths and account ID. Keep serverName thunderbird. Avoid duplicate instances in the same scope. The host must expose list_accounts, imap_list_folders and search_live_email under mcp__thunderbird__. Automatic filing requires the host row as well.
+3. The read-only example cannot create folders. Create Manuscripts.TEST-001 or Manuscripts/TEST-001 on IMAP manually. To opt into automatic dot-separated folder creation on panel creation only, set TB_MCP_PROFILE=full, TB_MCP_TOOLSETS=core,organize and TB_MCP_TOOLS=list_accounts,imap_list_folders,search_live_email,create_folder on the host row only. Keep the assistant read-only. For automatic filing set folder_mode to flat and auto_file to true, add organize_emails to the host list and save the schedule again. The host verifies the INBOX reference and unread flag and requires atomic MOVE.
 4. In a test vault create TEST-001, sync a folder containing a known message and repeat. Expect one local association and no new association on retry. Check warnings for missing IDs, conflicts and partial failures. Each folder receives up to 15 date-window queries of 100 headers each. A single day exceeding 100 results may remain incomplete. Existing associations are retained when mail is removed from the server. The organizer only scans INBOX and does not run folder sync.
 
 ## 3. Vault and session working directory
@@ -176,9 +176,9 @@ The generated task prompt starts with an internal marker of the form `[dsh-manus
 1. A fresh standard session is created (title like `审稿工作台 · 邮件整理 · YYYY-MM-DD HH:mm`) in `session_cwd`.
 2. The main session reads the manuscript index with `ms_list` / `ms_get`.
 3. It delegates a **read-only** INBOX scan of the configured account over the lookback window to `mail_assistant`. The assistant returns a JSON object with scanned count, truncation flag, window, `unrelated_count`, and candidates.
-4. Only `high` confidence candidates with a clear manuscript match are attached with `ms_attach_email`. `medium` / `low` review-related candidates are reported for manual confirmation. Clearly unrelated mail is counted under 未匹配/其他.
+4. Only `high` confidence candidates with a clear manuscript match are attached with `ms_attach_email` (or `ms_file_email` for automatic filing). `medium` / `low` review-related candidates are reported for manual confirmation. Clearly unrelated mail is counted under 未匹配/其他.
 5. The session writes `<vault>/邮件整理/YYYY-MM-DD_HHmm.md`.
-6. The workflow never sends/drafts, deletes, moves, archives, or changes read/flag state.
+6. The workflow never sends/drafts, deletes, or changes read/flag state. Moves require opt-in automatic filing.
 
 ## 6. Verification checklist in detail
 

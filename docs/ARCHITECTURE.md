@@ -25,11 +25,11 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 
 ```text
 同步邮件 → POST /sync → thunderbird.js → DSH 宿主 Thunderbird MCP
-         → ms_sync_folders → mail.js → 稿件 Markdown / mail-review.json
+         → syncFolders → mail.js → 稿件 Markdown / mail-review.json
 
 整理邮件 → POST /email-automation → DSH schedule → 新会话
          → ms_list / ms_get → mail_assistant → mail 预设 Thunderbird MCP
-         → ms_attach_email / ms_queue_email → 本地关联或待确认 + Markdown 报告
+         → ms_file_email（可选宿主 MOVE）/ ms_attach_email / ms_queue_email → 本地关联或待确认 + Markdown 报告
 
 人工确认 → POST /mail-review → mail.js → 关联到稿件或所选审稿人
 ```

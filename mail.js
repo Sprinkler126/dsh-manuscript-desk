@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises'
 import { atomic, locked, optional, conflict } from './storage.js'
 import { loadSettings, manuscriptIds, todayString, readManuscript, writeManuscript, appendProgressLine, normalizeMessageId } from './ops.js'
 import { check, editorialState, editReviewer } from './workflow.js'
-import { addresses } from './thunderbird.js'
+import { flatFolderAllowed, addresses } from './thunderbird.js'
 
 function hasMail(meta, id) {
   return [...(meta.rounds || []), meta].some(round =>
@@ -120,10 +120,52 @@ async function linkMail(root,a,detach,items) {
   return detach ? { manuscript_id:id, removed, email_count } : { manuscript_id:id, email_count }
 }
 
+// Only the host can choose the source, destination and operation. Never replay a stale reference.
+export async function fileInboxMail(options,a,call) {
+  const {root,account,folderPrefix} = options
+  const id = String(a.manuscript_id || '').trim()
+  const mid = normalizeMessageId(a.message_id)
+  check(options.autoFile && options.flatFolders && account && id && mid && a.reference,'缺少自动归档配置或邮件标识')
+  check(flatFolderAllowed(id,folderPrefix) && (await manuscriptIds(root)).includes(id),'稿号不匹配或目录不可用')
+  const {meta} = await readManuscript(root,id)
+  const search = async folder=>{
+    const page = await call('mcp__thunderbird__search_live_email',{account,folder,limit:100})
+    check(page?.account===account && page.folder===folder && Array.isArray(page.results),'账号或目录不匹配')
+    const hits = page.results.filter(m=>normalizeMessageId(m.message_id)===mid)
+    check(hits.length===1 && typeof hits[0].unread==='boolean','邮件已移动、重复或无法核对已读状态')
+    return hits[0]
+  }
+  const source = await search('INBOX')
+  check(source.reference===a.reference,'原邮件引用已失效')
+  check(!meta.rounds?.length || (meta.started && source.date?.slice(0,10)>=meta.started),'非本轮邮件，请人工确认')
+  const taken = await withMail(root,async items=>items.some(i=>i.id===mid) ||
+    (await ownersOf(root,new Set([mid]))).has(mid))
+  if (taken) return '已有归属或人工处理记录，未移动'
+  const folder = await call('mcp__thunderbird__create_folder',{account,name:id})
+  check(folder?.folder===id && typeof folder.created==='boolean','未确认目标目录')
+  const move = await call('mcp__thunderbird__organize_emails',{
+    references:[source.reference],action:'move',destination:id,dry_run:false,
+  })
+  const receipt = move?.results?.[0]
+  check(move?.complete && receipt?.status==='completed' && receipt.reference===source.reference &&
+    receipt.account_id===account && receipt.destination===id && receipt.source==='INBOX',
+    '移动未确认，请核对邮箱后同步：'+(receipt?.detail || mid))
+  try {
+    const saved = await search(id)
+    check(saved.unread===source.unread,'已读状态与移动前不一致')
+    const result = await syncFolders(root,folderPrefix,[{folder:id,manuscript_id:id,emails:[saved]}])
+    check(!result.errors.length && result.attached===1,result.errors.join('；') || '本地关联待核对')
+    return '已移动并关联至 '+id+'，保留'+(saved.unread?'未读':'已读')+'状态'
+  } catch(e) {
+    throw new Error('已执行移动，请核对 '+id+' 并同步，不要重试移动：'+e.message)
+  }
+}
+
 // Resolve folder ownership before any write so ordering cannot decide a conflict.
-export async function syncFolders(root,prefix,folders,dryRun=false) {
+export async function syncFolders(root,prefix,folders,dryRun=false,reconcile=false) {
   check(Array.isArray(folders),'缺少文件夹列表')
   const result = {scanned_folders:folders.length,attached:0,updated:0,queued:0,skipped_dup:0,errors:[],details:[]}
+  const scanned = new Set(folders.map(f=>f?.folder))
   const incoming = new Map()
   const batches = new Map()
   for (const entry of folders) {
@@ -148,6 +190,7 @@ export async function syncFolders(root,prefix,folders,dryRun=false) {
   }
   if (!batches.size) return result
   return withMail(root, async items=>{
+    const canCorrect = reconcile && !dryRun && !result.errors.length
     const owners = await ownersOf(root,incoming)
     const queue = new Map(items.map(item=>[item.id,item]))
     for (const [id,batch] of batches) {
@@ -160,16 +203,27 @@ export async function syncFolders(root,prefix,folders,dryRun=false) {
         }
         let attached=0, updated=0, dup=0
         const additions=[]
+        const corrections=[]
         for (const [mid,{folder,mail}] of batch) {
           const existing = owners.get(mid)
           const decision = queue.get(mid)
           if (decision && (!decision.result || decision.result==='ignore')) { dup++; continue }
+          let previous
           if (existing && (existing.size>1 || !existing.has(id))) {
-            result.errors.push(folder+' 中有邮件已关联 '+[...existing].join('、')+'，保留原归属：'+mid)
-            continue
+            const oldId = [...existing][0]
+            if (canCorrect && existing.size===1 && incoming.get(mid).size===1 && !decision && batches.has(oldId)) {
+              const old = await readManuscript(root,oldId)
+              const groups = [old.meta,...old.meta.reviewers]
+              if (groups.some(g=>g.emails.some(m=>normalizeMessageId(m.id)===mid && scanned.has(m.folder))))
+                previous = oldId
+            }
+            if (!previous) {
+              result.errors.push(folder+' 中有邮件已关联 '+[...existing].join('、')+'，保留原归属：'+mid)
+              continue
+            }
           }
           const prior = current.get(mid)
-          if (existing && !prior) { dup++; continue } // immutable archive during sync
+          if (existing && !prior && !previous) { dup++; continue } // immutable archive during sync
           const date = String(mail.date || '').slice(0,10)
           const rec = {id:mid,folder,date,subject:String(mail.subject || '').slice(0,200),
             direction:mail.direction==='outbound'?'outbound':'inbound'}
@@ -202,12 +256,27 @@ export async function syncFolders(root,prefix,folders,dryRun=false) {
             continue
           }
           const owner = reviewer || meta
+          if (previous) corrections.push({previous,mid})
           owner.emails.push(rec)
           attached++
         }
         if (!dryRun && (attached || updated)) {
           const note = todayString()+' · 文件夹同步：新增 '+attached+' 封，更新 '+updated+' 封'
           await writeManuscript(file,meta,appendProgressLine(body,note))
+          // Persist the new link first so an interrupted correction never loses the old record.
+          for (const {previous,mid} of corrections) {
+            try {
+              const old = await readManuscript(root,previous)
+              for (const group of [old.meta,...old.meta.reviewers])
+                group.emails = group.emails.filter(m=>normalizeMessageId(m.id)!==mid)
+              await writeManuscript(old.file,old.meta,appendProgressLine(old.body,todayString()+' · 邮箱纠正归属至 '+id+'：'+mid))
+              const detail = result.details.find(d=>d.manuscript_id===previous)
+              if (detail) detail.total--
+              result.corrected = (result.corrected || 0)+1
+            } catch(e) {
+              result.errors.push('已关联 '+id+'，旧稿 '+previous+' 的关联清理失败，请核对 '+mid+'：'+e.message)
+            }
+          }
         }
         for (const item of additions) queue.set(item.id,item)
         if (!dryRun) items.push(...additions)

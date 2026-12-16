@@ -1,4 +1,5 @@
-import { changeMail, syncFolders, pending, queueMail } from './mail.js'
+import { hostTools } from './thunderbird.js'
+import { fileInboxMail, changeMail, syncFolders, pending, queueMail } from './mail.js'
 import { overview } from './workflow.js'
 /**
  * Model-facing manuscript tools, thin wrappers over ops.js so the HTTP
@@ -24,6 +25,15 @@ export function registerManuscriptTools(ctx, options) {
   const { root } = options
   const disposers = []
   const reg = (def) => disposers.push(ctx.tools.register(def))
+
+  if (options.autoFile) reg({
+    name:'ms_file_email',
+    description:'仅在整理邮件时按高置信度匹配，将配置账号 INBOX 中的单封邮件移入已有稿件的同名目录，保留已读状态。必须传入实时搜索的 reference 与 Message-ID。',
+    parameters:{type:'object', properties:{manuscript_id:{type:'string'},message_id:{type:'string'},reference:{type:'string'}},
+      required:['manuscript_id','message_id','reference']},
+    output:{schema:{type:'object',properties:{text:{type:'string'}},required:['text']},render(_a,v){return textBlock(v.text)}},
+    async execute(a){ return {text:await fileInboxMail(options,a,hostTools(ctx))} },
+  })
 
   const actions = {
     ms_today: '按优先级列出今日审稿待办和待确认邮件数。',
@@ -320,7 +330,7 @@ export function registerManuscriptTools(ctx, options) {
           items: {
             type: 'object',
             properties: {
-              folder: { type: 'string', description: 'IMAP 文件夹路径，如 Manuscripts.MS-2026-001。' },
+              folder: { type: 'string', description: 'IMAP 文件夹路径，如 Manuscripts.MS-2026-001。一级目录仅用稿号命名时，同时传同名 manuscript_id。' },
               manuscript_id: { type: 'string', description: '稿号；缺省时从文件夹名前缀后解析。' },
               emails: {
                 type: 'array',

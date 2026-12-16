@@ -104,7 +104,7 @@ const schedule = {
 }
 let activeSchedule = schedule
 registerPanelRoutes(ctx, {
-  root, account: 'account3', folderPrefix: 'Manuscripts',
+  root, account: 'account3', folderPrefix: 'Manuscripts', flatFolders:true, autoFile:true,
   sessionCwd: '/tmp/workspace', agentPreset: 'standard',
   emailTime: '09:00', emailTimeZone: 'Asia/Shanghai', emailLookbackHours: 24,
 }, { getSchedule: () => activeSchedule })
@@ -163,6 +163,7 @@ check('schedule creates active task',
   scheduled.status === 200 && scheduled.payload.value.task?.status === 'active'
   && scheduled.payload.value.time === '09:30' && scheduled.payload.value.task?.time === '09:30')
 const createCall = scheduleCalls.find(c => c.op === 'create')
+check('scheduled organizer uses controlled filing',createCall.req.prompt.includes('ms_file_email') && createCall.req.prompt.includes('reference'))
 check('schedule uses DSH daily timing and target',
   createCall?.req.timing.kind === 'daily' && createCall.req.timing.daily.time === '09:30:00'
   && createCall.req.target.kind === 'new' && createCall.req.target.create.cwd === '/tmp/workspace'
@@ -333,7 +334,7 @@ const responses = {
     {message_id:'demo-sync',sender:'',from:'Name <me@example.invalid>',subject:'test'}]})}]},
 }
 ctx.tools.get = name => ({async execute(a) {
-  if (name==='ms_sync_folders') return tools.get(name)(a)
+  if (name==='ms_sync_folders' || name==='ms_new') return tools.get(name)(a)
   syncCalls.push(a)
   return responses[name.replace('mcp__thunderbird__','')]
 }})
@@ -344,6 +345,56 @@ check('custom prefix, folder, account and limit respected',synced.payload.value?
 check('truncation visible',synced.payload.value.errors.some(e=>e.includes('100')))
 check('outbound address recognized',(await ops.readManuscript(root,'MS-3')).meta.emails[0].direction==='outbound')
 check('repeated sync deduplicates',(await syncPanel()).payload.value?.skipped_dup===1)
+responses.create_folder={created:true}
+const flatNew=await call('/manuscript-desk/new','POST',{manuscript_id:'MS-Flat',title:'Test'})
+check('create root folder by ID',flatNew.payload.value?.folder_created && syncCalls.at(-1).name==='MS-Flat')
+responses.imap_list_folders={folders:['MS-Flat','Manuscripts.MS-Flat','INBOX','Unrelated','MS-Unknown']}
+responses.search_live_email={results:[{message_id:'flat-1'}]}
+syncCalls.length=0
+const flatSync=await call('/manuscript-desk/sync','POST',{})
+check('flat and legacy folders sync once, skip unrelated mailboxes',flatSync.payload.value?.attached===1 &&
+  syncCalls.filter(a=>a.folder).map(a=>a.folder).join(',')==='MS-Flat,Manuscripts.MS-Flat')
+const fileTools = new Map()
+const config = ops.resolveDeskOptions({root,account:'account3',folder_mode:'flat',auto_file:true})
+const fileOne = () => fileTools.get('ms_file_email').execute({manuscript_id:'MS-Flat',message_id:'inbox-1',reference:'live-1'})
+const inboxMail={message_id:'inbox-1',reference:'live-1',unread:true,subject:'MS-Flat'}
+const page=(folder,results)=>({account:'account3',folder,results})
+responses.create_folder={created:true,folder:'MS-Flat'}
+responses.organize_emails={complete:true,results:[{status:'completed',account_id:'account3',source:'INBOX',destination:'MS-Flat',reference:'live-1'}]}
+const rawGet=ctx.tools.get
+const mailboxes={INBOX:[inboxMail],'MS-Flat':[{...inboxMail,reference:'live-2'}],'MS-3':[]}
+ctx.tools.get = name=>name.endsWith('search_live_email') ? {execute:async a=>page(a.folder,mailboxes[a.folder])} : rawGet(name)
+responses.search_live_email=page('INBOX',[inboxMail])
+const filingCtx={tools:{get:name=>ctx.tools.get(name),register(t){fileTools.set(t.name,t);return ()=>{}}}}
+registerManuscriptTools(filingCtx,config)
+syncCalls.length=0
+const failFiling=()=>fileOne().then(()=>false,e=>e.message)
+mailboxes.INBOX=[{...inboxMail,reference:'stale'}]
+check('stale source blocks move',!!await failFiling() && !syncCalls.length)
+mailboxes.INBOX=[inboxMail]
+mailboxes['MS-Flat'][0].unread=false
+check('flag mismatch surfaces before writing',String(await failFiling()).includes('已读状态') &&
+  !(await ops.readManuscript(root,'MS-Flat')).meta.emails.some(m=>m.id==='<inbox-1>'))
+mailboxes['MS-Flat'][0].unread=true
+syncCalls.length=0
+const filed=await fileOne()
+check('file verified unread mail via move only',filed.text.includes('未读') && syncCalls.length===2 &&
+  syncCalls[0].name==='MS-Flat' && syncCalls[1].action==='move' && syncCalls[1].references[0]==='live-1')
+check('never file an existing link twice',(await fileOne()).text.includes('未移动') && syncCalls.length===2)
+mailboxes['MS-3']=mailboxes['MS-Flat']
+responses.imap_list_folders={folders:['MS-Flat','MS-3']}
+const refresh=async()=> (await call('/manuscript-desk/sync','POST',{})).payload.value
+check('copy is not a manual move',!(await refresh()).corrected)
+mailboxes['MS-Flat']=[]
+responses.imap_list_folders={folders:['MS-Flat','MS-3','Manuscripts.Missing']}
+check('partial scan never reassigns',!(await refresh()).corrected)
+responses.imap_list_folders={folders:['MS-Flat','MS-3']}
+const movedResult=await refresh()
+const hasFiled=async id=>(await ops.readManuscript(root,id)).meta.emails.some(m=>m.id==='<inbox-1>')
+check('complete sync follows user move',movedResult.corrected===1 && !await hasFiled('MS-Flat') && await hasFiled('MS-3'))
+check('repeat correction is idempotent',!(await refresh()).corrected)
+ctx.tools.get=rawGet
+responses.imap_list_folders={folders:['Journal/MS-3']}
 responses.search_live_email={isError:true,content:[{type:'text',text:'IMAP unavailable'}]}
 check('failed MCP search cannot appear as zero emails',(await syncPanel()).status===500)
 responses.imap_list_folders={}

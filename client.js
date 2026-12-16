@@ -806,6 +806,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                 h('div', { className: 'msd-mail-line' }, `读取账号：${state.account} · 最近 ${state.lookbackHours} 小时`),
                 h('div', { className: 'msd-mail-line' }, `报告目录：${state.reportDir}`),
                 h('div', { className: 'msd-mail-hint' },
+                  state.autoFile ? '自动归档已开启。高置信度邮件会移入稿号同名文件夹，缺少时自动创建。保留已读和星标状态。归属不明时留在收件箱，进入邮件中心。' :
                   '只读取邮件并整理到稿件库；高置信度邮件才会自动关联，不确定的进入报告等待人工确认。不会修改已读/星标，也不会发送或删除邮件。')),
               h('div', { className: 'msd-mail-actions' },
                 h('button', {
@@ -820,6 +821,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                 }, opening ? '打开中…' : '打开整理会话')),
               h('div', { className: 'msd-mail-schedule' },
                 h('div', { className: 'msd-mail-section-title' }, '定时自动整理'),
+                state.needsRefresh && h('div',{className:'msd-warnbar'},'当前定时任务仍使用旧规则。点击立即整理或保存定时设置，将更新此任务并启用自动归档。'),
                 h('div', { className: `msd-mail-task${task && task.status === 'active' ? ' active' : ''}` }, taskLine),
                 h('label', { className: 'msd-check-row' },
                   h('input', {
@@ -894,7 +896,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               h('div', { className: 'msd-fl' }, '稿件'),
               h('div', { className: 'msd-fv' }, `${id} · ${title || '(无标题)'}`)),
             h('div', { className: 'msd-delete-note' },
-              '只会删除这篇稿件的 Markdown 笔记文件；Thunderbird 中的邮件和 Manuscripts.* 文件夹不会被删除。'),
+              '只会删除这篇稿件的 Markdown 笔记文件；Thunderbird 中的邮件和对应文件夹不会被删除。'),
             h('div', { className: 'msd-fl', style: { marginTop: 14 } }, `输入稿号 ${id} 以确认`),
             h('input', {
               className: 'msd-input',
@@ -1186,7 +1188,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               h('section', { id: 'msd-sec-emails', className: 'msd-sec' },
                 secHead('✉️', '往来邮件', emailTotal),
                 emailTotal === 0
-                  ? h('div', { className: 'msd-empty' }, '暂无关联邮件。在 Thunderbird 中将邮件拖入 Manuscripts.MS-xxx 文件夹后点「🔄 同步邮件」（审稿人按收发邮箱自动归类）。')
+                  ? h('div', { className: 'msd-empty' }, '暂无关联邮件。在 Thunderbird 中将邮件拖入对应的稿件文件夹后点「🔄 同步邮件」（审稿人按收发邮箱自动归类）。')
                   : h('div', null,
                       allMsEmails.length > 0 && h('div', { className: 'msd-email-sec' },
                         h('div', { className: 'msd-email-sec-title' }, '📮 稿件往来', h('span', { className: 'msd-sec-sub' }, `（${allMsEmails.length}）`)),
@@ -1714,6 +1716,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             `扫描 ${r.scanned_folders ?? 0} 个文件夹`,
             `新挂载 ${r.attached ?? 0} 封`,
           ]
+          if (r.corrected) parts.push('其中纠正归属 '+r.corrected+' 封')
           if (r.updated) parts.push('更新 '+r.updated+' 封')
           if (r.queued) parts.push('待确认 '+r.queued+' 封')
           if (r.skipped_dup) parts.push('跳过 '+r.skipped_dup+' 封')
@@ -1738,7 +1741,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             view !== '统计分析' && h('input', { className: 'msd-search', type: 'search', placeholder: view === '邮件中心' ? '搜索邮件…' : '搜索稿件…', value: search, onChange: e => setSearch(e.target.value), 'aria-label': '全局搜索' }),
             h('button', { className: 'msd-btn primary', onClick: () => setNewOpen(true), title: '新建稿件并尝试创建 Thunderbird 文件夹' }, '＋ 新建稿件'),
             h('button', { className: 'msd-btn', onClick: () => setEmailOpen(true), title: '调用邮件助手读取最近邮件并整理到稿件库，可设置 DSH 定时任务' }, '📬 整理邮件'),
-            h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '按配置的文件夹前缀从 Thunderbird 同步邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
+            h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '按稿号从 Thunderbird 同步邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
             h('button', { className: 'msd-btn', onClick: () => setStatusOpen(true), title: '自定义状态阶段' }, '⚙ 状态'),
             h('button', { className: 'msd-btn', onClick: reload, title: '刷新' }, '↻ 刷新'))),
 

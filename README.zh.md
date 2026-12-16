@@ -81,6 +81,8 @@ English README: [README.md](README.md)
 |---|---|---|---|
 | `root` | `~/Manuscript Desk` | `DSH_MANUSCRIPT_DESK_ROOT` | 稿件库目录 |
 | `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | 同步、创建文件夹和邮件整理使用的 Thunderbird MCP 账号 ID |
+| `auto_file` | `false` | — | 配合 flat 开启 [AI 自动归档](docs/THUNDERBIRD.md#5-可选的一级目录自动归档) |
+| `folder_mode` | `prefixed` | — | 设为 `flat` 时在邮箱根目录使用稿号，兼容旧前缀目录 |
 | `folder_prefix` | `Manuscripts` | — | Thunderbird 文件夹前缀，例如 `Manuscripts.MS-2026-001` |
 | `session_cwd` | `root` 的父目录 | — | 邮件整理自动化任务创建会话时使用的工作目录 |
 | `agent_preset` | `standard` | — | 邮件整理任务使用的 Agent preset |
@@ -125,10 +127,10 @@ DSH_MANUSCRIPT_DESK_ROOT="/data/manuscripts" DSH_MANUSCRIPT_DESK_ACCOUNT="accoun
 - **立即整理一次**：创建一个新的 DSH 会话（使用配置的 preset 和工作目录 `session_cwd`），主会话会：
   1. 用 `ms_list` / `ms_get` 读取稿件索引；
   2. 委派 `mail_assistant` 只读扫描配置账号 INBOX 最近一段时间；
-  3. 只把高置信度匹配邮件用 `ms_attach_email` 关联到稿件；
+  3. 只把高置信度匹配邮件用 `ms_attach_email`（开启自动归档时使用 `ms_file_email`）关联到稿件；
   4. 在 `<稿件库>/邮件整理/` 写入带时间的 Markdown 报告。
 - **每天自动整理**：在 DSH 自动化任务中创建或更新一个每日任务（可设置时间和时区）。任务会出现在 DSH 的「自动化任务」页面，可在那里暂停、修改或查看运行记录。工作台把受管任务的 id 存在 `<稿件库>/email-automation.json`。
-- 整理流程不发送、不保存草稿、不删除/移动/归档邮件，也不修改已读/星标状态。只有「确与审稿相关但归属不确定」的邮件会列入报告的「待人工确认」；招聘、营销、订阅、CI 通知等明显无关邮件只计入「未匹配/其他」，不会自动关联。
+- 整理流程不发送、不保存草稿、不删除邮件，仅启用自动归档时移动邮件，也不修改已读/星标状态。只有「确与审稿相关但归属不确定」的邮件会列入报告的「待人工确认」；招聘、营销、订阅、CI 通知等明显无关邮件只计入「未匹配/其他」，不会自动关联。
 
 自动化任务依赖标准 DSH Web 组合自带的 `@deepseek-ai/dsh-schedule` 服务；如果当前 DSH 未启用该服务，面板会明确提示，无法启动或设置定时整理。
 
@@ -197,7 +199,7 @@ emails: []
 - Agent 通过插件工具读取稿件信息时，这些内容会随对话发送给所配置的模型服务商；请先确认期刊保密要求。
 - 通过 `thunderbird-mcp` 读取邮件正文时，邮件内容会发送给模型服务商；不需要全文时优先只搜索邮件头。
 - 工作台不提供发信或删信操作。
-- 邮件整理对邮箱只读：只把匹配邮件关联到稿件笔记并写报告，不发信、不删除、不移动、不归档、不修改已读/星标。
+- 默认邮件整理对邮箱只读：只把匹配邮件关联到稿件笔记并写报告，不发信、不删除、不移动、不归档、不修改已读/星标。
 - 每日自动化任务会创建一个新的 DSH 会话；报告和关联操作都在本地稿件库完成。若使用云端模型，整理提示词会发送给所配置的模型服务商。
 
 ## 开发与测试

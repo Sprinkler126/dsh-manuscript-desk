@@ -11,7 +11,7 @@
 | 建稿时创建 IMAP 文件夹 | 在宿主示例上单独授权 create_folder | 仅 UI 新建稿件时尝试创建文件夹 |
 | 从收件箱发现新稿件往来 | [mail 预设及委派工具示例](../examples/cordis.mail-assistant.example.yml) 和 schedule | 新会话调用 mail_assistant，关联高置信度邮件、收集待确认项、写报告 |
 
-建议先开通按稿号同步。两条邮件链路可以独立启用。定时整理只扫描 INBOX，不会定时运行文件夹同步。工作台不会自动将 INBOX 邮件移动到稿件文件夹。
+建议先开通按稿号同步。两条邮件链路可以独立启用。定时整理只扫描 INBOX，不会定时运行文件夹同步。默认仅关联本地稿件。需要移动原邮件时启用下文的自动归档。
 
 ## 1. 在 DSH 宿主所在设备准备 Thunderbird
 
@@ -59,7 +59,7 @@ TB_MCP_TOOLS: 'list_accounts,imap_list_folders,search_live_email,create_folder'
 
 ## 3. 按稿件验收同步
 
-1. 使用临时稿件库和允许测试的账号。在看板创建 TEST-001，确认本地生成 Manuscripts/TEST-001.md。文件夹名按配置的 folder_prefix 和稿号精确匹配。默认识别 Manuscripts.TEST-001 或 Manuscripts/TEST-001。自动创建使用点号；使用斜杠层级时自行建立。不要把更深的子文件夹当作稿件文件夹。
+1. 使用临时稿件库和允许测试的账号。在看板创建 TEST-001，确认本地生成 Manuscripts/TEST-001.md。文件夹名按配置的 folder_prefix 和稿号精确匹配。默认识别 Manuscripts.TEST-001 或 Manuscripts/TEST-001。默认自动创建使用点号。若邮箱不允许二级目录，在插件 config 中设置 `folder_mode: flat` 并重载 DSH。此时在看板新建稿件会尝试在根目录创建 `TEST-001`（需要 create_folder 权限），只读配置下请手动建同名目录。同步会匹配本地已有稿号并兼容原有前缀目录，无需迁移旧邮件。请避开系统文件夹名，并确保同名目录仅存放该稿件邮件。不要把更深的子文件夹当作稿件文件夹。
 2. 在 Thunderbird 对应文件夹中准备一封已知 Message-ID 的测试邮件。确认 imap_list_folders 能看到同名路径。必须能通过 IMAP 搜到，仅保存在本地文件夹的邮件不在扫描范围内。
 3. 点击「同步邮件」，展开明细。首次应新增一封。点击稿号进入详情；From、To、Cc 中只命中一位当前审稿人时归到该人，其余归到稿件往来。仅关联邮件不会直接改为已回稿。
 4. 再次同步应新增零封且重复跳过。对新邮件同时出现在两个稿号文件夹的情况，在「邮件中心」选择归属或忽略。不要用真实保密邮件做冲突测试。
@@ -74,3 +74,28 @@ TB_MCP_TOOLS: 'list_accounts,imap_list_folders,search_live_email,create_folder'
 ## 4. 可选的收件箱整理
 
 按[自动化部署步骤](AGENT_DEPLOY.zh.md)配置 mail 预设、mail_assistant 和调度服务。先手动运行，确认实际产生报告和匹配结果，再启用每日任务。工作台邮件中心使用稿件库内的 mail-review.json。换机时保留该文件以保留人工处理记录，不迁移旧设备的 email-automation.json 或系统凭据。先暂停旧设备任务，再在新设备保存定时设置。
+
+
+## 5. 可选的一级目录自动归档
+
+在工作台插件 config 下添加以下两项。宿主和 mail 子会话必须指向同一 Thunderbird 配置和账号。
+
+```yaml
+folder_mode: flat
+auto_file: true
+```
+
+宿主 MCP 的 env 使用以下权限，保留 TB_PROFILE 和 TB_ACCOUNT。请将 TB_MCP_ACCOUNTS 换成实际账号 ID。organize_emails 具备其他写入能力，工作台工具只请求 move。mail 子会话仍使用只读配置。
+
+```yaml
+TB_MCP_PROFILE: full
+TB_MCP_TOOLSETS: core,organize
+TB_MCP_ACCOUNTS: account1
+TB_MCP_TOOLS: 'list_accounts,imap_list_folders,search_live_email,create_folder,organize_emails'
+```
+
+重载 DSH 后点击「整理邮件 → 保存定时设置」更新已有任务，或点击「立即整理一次」更新并运行。旧定时任务在更新之前仍使用原提示词。
+
+1. **整理邮件** 扫描 INBOX。高置信度唯一命中已有稿件时，主会话用 ms_file_email 核对原始 reference、Message-ID 和账号。只处理收件箱最新 100 封中能重新定位的邮件。没有同名文件夹时创建，使用服务器 MOVE 移动，复核目标邮件的已读状态后关联。不会修改邮件标记。服务器不支持 MOVE、引用失效、结果不明或已读状态不一致时，核对报告及邮箱，再同步。不会以复制后删除替代 MOVE。
+2. **待确认** 邮件留在 INBOX。邮件中心的人工确认只写本地关联。已有处理记录的邮件不会重复自动移动。
+3. **手动纠错** 在邮箱把本轮自动归档的邮件从稿号 A 移至稿号 B，点击「同步邮件」。当原目录仍在、扫描完整且只在 B 找到该邮件时，工作台将关联从 A 改到 B。复制件、已人工确认、历史轮次及不完整扫描不自动改归属。移出所有稿件目录不会抹掉本地记录。同步只读邮箱，不改变审稿决定。

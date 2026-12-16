@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.1
+
+- Support root folders named by manuscript ID and retain prefixed folders.
+- Add opt-in INBOX filing through Thunderbird MCP with source and unread-state checks.
+- Reconcile manual folder moves on complete scans, retaining archived and confirmed links.
+
 ## 1.16.0
 
 - Group reminders into one prioritized card per manuscript, with a separate deadline and pending invitations.

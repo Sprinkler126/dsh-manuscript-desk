@@ -59,6 +59,8 @@ The plugin accepts these row config fields:
 |---|---|---|---|
 | `root` | `~/Manuscript Desk` | `DSH_MANUSCRIPT_DESK_ROOT` | Markdown vault directory |
 | `account` | `account1` | `DSH_MANUSCRIPT_DESK_ACCOUNT` | Thunderbird MCP account id used by sync, folder creation and email organization |
+| `auto_file` | `false` | — | In flat mode, file high-confidence INBOX matches with server MOVE. See [setup](docs/THUNDERBIRD.md). |
+| `folder_mode` | `prefixed` | — | Set to `flat` for root-level manuscript IDs, retaining legacy prefixed folders |
 | `folder_prefix` | `Manuscripts` | — | Thunderbird folder prefix, e.g. `Manuscripts.MS-2026-001` |
 | `session_cwd` | parent of `root` | — | Working directory of sessions created by the email-organization Automation task |
 | `agent_preset` | `standard` | — | Agent preset used by the email-organization task |
@@ -99,10 +101,10 @@ Open the workbench and click **📬 整理邮件**:
 - **立即整理一次** creates a fresh DSH session (configured preset, working directory from `session_cwd`), then the main session:
   1. reads the manuscript index with `ms_list` / `ms_get`;
   2. delegates a read-only scan of the configured account's INBOX over the lookback window to `mail_assistant`;
-  3. attaches only high-confidence matches with `ms_attach_email`;
+  3. attaches only high-confidence matches with `ms_attach_email` (or `ms_file_email` for automatic filing);
   4. writes a dated Markdown report under `<vault>/邮件整理/`.
 - **每天自动整理** creates or updates a DSH Automation task (daily at the chosen time/timezone). It appears in DSH's Automation tasks page and can be paused, edited or inspected there. The workbench stores the managed task id in `<vault>/email-automation.json`.
-- The workflow never sends or drafts mail, never deletes/moves/archives mail, and never changes read/flag state. Only review-related but uncertain emails are listed as **待人工确认**; clearly unrelated mail (recruiting, marketing, subscriptions, CI notifications) is counted under **未匹配/其他** and is not attached.
+- The workflow never sends or drafts mail, only moves mail when auto_file is enabled and never deletes mail, and never changes read/flag state. Only review-related but uncertain emails are listed as **待人工确认**; clearly unrelated mail (recruiting, marketing, subscriptions, CI notifications) is counted under **未匹配/其他** and is not attached.
 
 The schedule service is part of the standard DSH web composition (`@deepseek-ai/dsh-schedule`). If it is unavailable, the panel shows that both immediate and scheduled runs are disabled.
 
@@ -171,7 +173,7 @@ Additional tools include ms_today, ms_check_reviewers, ms_history and ms_queue_e
 - When an agent reads manuscript data through the plugin tools, that data is sent to the configured model provider as part of the conversation. Review your journal's confidentiality policy before sending manuscript metadata to a cloud model.
 - Reading email bodies through `thunderbird-mcp` sends those messages to the model provider. Prefer header-only searches when full bodies are not needed.
 - The workbench contains no email-sending or email-deleting action.
-- The email-organization workflow is read-only with respect to the mailbox: it only attaches matching emails to manuscript notes and writes reports. It does not send, delete, move, archive or change mail flags.
+- By default, the email-organization workflow is read-only with respect to the mailbox: it only attaches matching emails to manuscript notes and writes reports. It does not send, delete, move, archive or change mail flags.
 - The daily Automation task opens a new DSH session; its report and any attachments happen locally in the vault. If you use a cloud model, the email scan prompt is sent to the configured model provider.
 
 ## Development and tests

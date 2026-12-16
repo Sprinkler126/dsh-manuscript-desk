@@ -78,6 +78,8 @@ export function resolveDeskOptions(config) {
     root,
     account: configuredAccount || envAccount || 'account1',
     folderPrefix,
+    flatFolders: config?.folder_mode === 'flat',
+    autoFile: config?.folder_mode === 'flat' && config?.auto_file === true,
     sessionCwd,
     agentPreset: configuredPreset,
     emailTime: configuredTime,
