@@ -5,7 +5,7 @@ import { atomic, digest, locked, optional, conflict } from './storage.js'
 import { readManuscript, writeManuscript, revision, manuscriptIds, todayString, loadSettings,
   appendProgressLine, normalizeMessageId } from './ops.js'
 import { check, editReviewer, recommendations, editorialState, transition } from './workflow.js'
-import { addresses, readFolder, subjectConflict } from './thunderbird.js'
+import { addresses, subjectConflict } from './thunderbird.js'
 
 const dir = root => join(root,'mail-analysis')
 const pathFor = (root,id) => join(dir(root),digest(id)+'.json')
@@ -21,11 +21,13 @@ function fresh(meta,log) {
   const mails = []
   for (const group of [meta,...meta.reviewers]) for (const m of group.emails || []) {
     const mid = normalizeMessageId(m.id)
-    if (!mid || seen.has(mid) || m.direction==='outbound') continue
+    // Reserved placeholder used in the bundled example, never a real mailbox reference.
+    if (!mid || /^<demo-[^@]+@example\.invalid>$/i.test(mid) || seen.has(mid) || m.direction==='outbound') continue
     seen.add(mid)
     mails.push({mid,folder:m.folder,subject:short(m.subject),date:m.date,reviewer:group.reviewer_id})
   }
-  return mails.sort((a,b)=>String(a.date).localeCompare(String(b.date)))
+  const retry=new Set((log.skipped || []).map(x=>x.mid))
+  return mails.sort((a,b)=>Number(retry.has(a.mid))-Number(retry.has(b.mid)) || String(a.date).localeCompare(String(b.date)))
 }
 
 export async function analysisList(root) {
@@ -45,11 +47,13 @@ export async function analysisList(root) {
     const {meta} = await readManuscript(root,id)
     const log = logs.get(digest(id)+'.json') || {cards:[]}
     for (const c of log.cards) if (c.state==='待确认' && c.version!==revision(meta)) c.stale=true
-    const count = fresh(meta,log).length
+    const remaining=fresh(meta,log)
+    const count=remaining.length
+    const skipped=log.skipped?.filter(x=>remaining.some(m=>m.mid===x.mid)) || []
     if (active(log.job) && log.job.version!==revision(meta)) log.job.error='稿件已变化，请重新分析'
     if ((!count || closed.includes(meta.status)) && !active(log.job)) continue
     candidates.push({id,title:meta.title,count,running:!!active(log.job),
-      error:log.job?.error || (log.job && expired(log.job) ? '会话超时，请重试' : '')})
+      error:log.job?.error || (log.job && expired(log.job) ? '会话超时，请重试' : '') || (skipped.length ? skipped.length+' 封暂未分析 · '+skipped[0].error : '')})
   }
   return {cards:cards.sort((a,b)=>b.created-a.created),candidates,today:todayString()}
 }
@@ -97,6 +101,32 @@ function history(meta,body) {
     previous:(meta.rounds||[]).map(r=>({decision:short(r.decision),response:short(r.response),reviewers:(r.reviewers||[]).map(brief)}))}
 }
 
+// Analysis already knows the target IDs. A folder-wide sync is unnecessary here.
+async function locateMail(call,account,id,m,cache) {
+  check(m.folder,'缺少邮件文件夹，请先同步')
+  const subject=m.subject || ''
+  const key=subject.toLowerCase().includes(id.toLowerCase()) ? id : subject.slice(0,100)
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(m.date) ? {since:m.date,until:m.date} : null
+  const filters=[]
+  if (key) filters.push({subject:key})
+  if (date) filters.push(date)
+  if (key && date) filters.push({...date,subject:subject.slice(0,100)})
+  check(filters.length,'缺少可用于定位的邮件主题和日期，请同步邮件')
+  for (const filter of filters) {
+    const params={account,folder:m.folder,limit:100,...filter}
+    const cacheKey=JSON.stringify(params)
+    if (!cache.has(cacheKey)) {
+      const page=await call('mcp__thunderbird__search_live_email',params)
+      check(page?.account===account && page.folder===m.folder && Array.isArray(page.results),'邮箱搜索返回的账号或目录不匹配')
+      cache.set(cacheKey,page.results)
+    }
+    const hits=cache.get(cacheKey).filter(h=>normalizeMessageId(h.message_id)===m.mid)
+    check(hits.length<=1,'同一目录存在重复 Message-ID，请核对：'+subject)
+    if (hits[0]?.reference) return hits[0]
+  }
+  throw new Error('找不到对应 Message-ID，请核对归属后同步：'+subject)
+}
+
 // Resolve live references again. A classification correction may have moved the message.
 export async function analysisInput(options,a,call) {
   const {root,account} = options
@@ -107,41 +137,46 @@ export async function analysisInput(options,a,call) {
   try {
     verifyJob(job,a,meta)
     const ids=await manuscriptIds(root)
-    const folders = new Map(), emails=[]
+    const cache=new Map(), emails=[], resolved=[], skipped=[]
     for (const m of job.mails) {
-      check(m.folder,'缺少邮件文件夹，请先同步')
-      if (!folders.has(m.folder)) {
-        const warnings=[]
-        folders.set(m.folder,await readFolder(call,account,m.folder,warnings))
-        if (warnings.length) throw new Error(warnings.join('；'))
+      try {
+        const hit=await locateMail(call,account,a.manuscript_id,m,cache)
+        check(!subjectConflict(hit.subject || m.subject,a.manuscript_id,ids),'邮件主题与稿号冲突，请核对归属后同步')
+        const mail=await call('mcp__thunderbird__get_email',{reference:hit.reference,max_body_chars:2400})
+        check(mail?.account===account && mail.folder===m.folder && normalizeMessageId(mail.message_id)===m.mid &&
+          typeof mail.body==='string','邮件来源不符或无法读取正文')
+        check(!subjectConflict(mail.subject || m.subject,a.manuscript_id,ids),'邮件主题与稿号冲突，请核对归属后同步')
+        m.from=short(mail.from)
+        m.subject=short(mail.subject || m.subject)
+        m.truncated=!!mail.body_truncated
+        m.attachments=Number(mail.attachment_count || 0)
+        const matches=meta.reviewers.filter(r=>r.email && addresses(m.from).has(r.email.trim().toLowerCase()))
+        m.reviewer=matches.length===1 && (!m.reviewer || m.reviewer===matches[0].reviewer_id) ? matches[0].reviewer_id : null
+        emails.push({index:emails.length+1,subject:m.subject,date:m.date,from:m.from,reviewer:meta.reviewers.find(r=>r.reviewer_id===m.reviewer)?.name,
+          body:mail.body.slice(0,2400),truncated:m.truncated,unreadAttachments:m.attachments})
+        resolved.push(m)
+      } catch(e) {
+        skipped.push({mid:m.mid,error:short(e.message,240)})
       }
-      const hits=folders.get(m.folder).filter(h=>normalizeMessageId(h.message_id)===m.mid)
-      check(hits.length===1 && hits[0].reference,'无法唯一定位邮件，请先同步：'+m.subject)
-      check(!subjectConflict(hits[0].subject || m.subject,a.manuscript_id,ids),'邮件主题与稿号冲突，请核对归属后同步')
-      const mail=await call('mcp__thunderbird__get_email',{reference:hits[0].reference,max_body_chars:2400})
-      check(mail?.account===account && mail.folder===m.folder && normalizeMessageId(mail.message_id)===m.mid &&
-        typeof mail.body==='string','邮件来源不符或无法读取正文')
-      m.from=short(mail.from)
-      m.subject=short(mail.subject || m.subject)
-      m.truncated=!!mail.body_truncated
-      m.attachments=Number(mail.attachment_count || 0)
-      const matches=meta.reviewers.filter(r=>r.email && addresses(m.from).has(r.email.trim().toLowerCase()))
-      m.reviewer=matches.length===1 && (!m.reviewer || m.reviewer===matches[0].reviewer_id) ? matches[0].reviewer_id : null
-      emails.push({index:emails.length+1,subject:m.subject,date:m.date,from:m.from,reviewer:meta.reviewers.find(r=>r.reviewer_id===m.reviewer)?.name,
-        body:mail.body.slice(0,2400),truncated:m.truncated,unreadAttachments:m.attachments})
     }
+    check(resolved.length,skipped.map(s=>s.error).join('；') || '没有可读取的来信')
     await locked(path,async()=>{
       const log=await readLog(path)
       verifyJob(log.job,a,meta)
-      log.job.mails=job.mails
+      log.job.mails=resolved
+      log.skipped=skipped
       log.job.loaded=true
       await save(path,log)
     })
-    return {history:history(meta,body),emails}
+    return {history:history(meta,body),emails,skippedCount:skipped.length}
   } catch(e) {
     await locked(path,async()=>{
       const log=await readLog(path)
-      if (log.job?.token===a.token) {log.job.error=e.message;await save(path,log)}
+      if (log.job?.token===a.token) {
+        log.job.error=e.message
+        log.skipped=log.job.mails.map(m=>({mid:m.mid,error:short(e.message,240)}))
+        await save(path,log)
+      }
     })
     throw e
   }

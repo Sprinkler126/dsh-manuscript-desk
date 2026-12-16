@@ -91,4 +91,35 @@ tools.set('mcp__thunderbird__get_email',{execute:async()=>({account:'wrong',body
 await assert.rejects(invoke('ms_analysis_input',retry),/邮件来源/)
 assert.match((await api()).candidates[0].error,/邮件来源/)
 assert.equal((await api()).cards.length,4)
+// A busy INBOX, one missing link, one fixture placeholder and one verified live email.
+const busyId='JML-TEST-99'
+await invoke('ms_new',{manuscript_id:busyId,title:'Busy Inbox'})
+const fixture=await readManuscript(root,busyId)
+const entry={folder:'INBOX',subject:'Re: '+busyId,date:todayString(),direction:'inbound'}
+fixture.meta.emails=['<demo-message-id@example.invalid>','<missing>','<target>'].map(id=>({...entry,id}))
+await writeManuscript(fixture.file,fixture.meta,fixture.body)
+const liveCalls=[]
+tools.set('mcp__thunderbird__search_live_email',{execute:async a=>{
+  liveCalls.push(a)
+  assert.ok(a.subject || (a.since && a.until))
+  return {account:a.account,folder:'INBOX',matched:2766,truncated:true,results:[
+    ...Array.from({length:99},(_,i)=>({message_id:'<other'+i+'>',reference:'wrong'})),
+    {message_id:'<target>',subject:entry.subject,reference:'correct'}]}
+}})
+tools.set('mcp__thunderbird__get_email',{execute:async a=>{
+  assert.equal(a.reference,'correct')
+  return {account:'demo',folder:'INBOX',message_id:'<target>',body:'Test report',from:'r@example.invalid'}
+}})
+assert.equal((await api({id:busyId,action:'start'})).count,2)
+const busyJob=JSON.parse(tasks.at(-1).prompt.match(/\{"manuscript_id".*?\}/)[0])
+const data=JSON.parse((await invoke('ms_analysis_input',busyJob)).text)
+assert.equal(liveCalls[0].subject,busyId)
+assert.equal(data.emails.length,1)
+assert.equal(data.skippedCount,1)
+assert.equal(data.emails[0].index,1)
+await invoke('ms_analysis_submit',{...busyJob,results:[{index:1,basis:'received',next:'verify',action:'Note'}]})
+const after=await api()
+assert.equal(after.cards.find(c=>c.id===busyId).mid,'<target>')
+assert.match(after.candidates.find(c=>c.id===busyId).error,/1 封暂未分析/)
+console.log('OK  bounded INBOX lookup, demo filtering and partial submission')
 console.log('OK  isolated analysis sessions, verified input, editor decisions, persistent audit log and stale results')

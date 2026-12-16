@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+
+- Locate messages for analysis by filtered searches and exact Message-ID, independently of folder synchronization.
+- Skip demo placeholders and allow submission for verified messages when another link cannot be resolved.
+
 ## 1.18.0
 
 - Breaking change for agent calls. ms_update_status requires an exact version, round, current stage and note. Preview is the default. Use apply=true to commit.
