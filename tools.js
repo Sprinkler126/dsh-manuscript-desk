@@ -2,7 +2,7 @@ import { analysisInput, analysisSearch, submitAnalysis } from './analysis.js'
 import { hostTools } from './thunderbird.js'
 import { fileInboxMail, changeMail, syncFolders, pending, queueMail } from './mail.js'
 import { registerEditorTools, verifyIdentity } from './editor-tools.js'
-import { overview, editorialState, validateDate } from './workflow.js'
+import { overview, editorialState, validateDate, reminderStart } from './workflow.js'
 /**
  * Model-facing manuscript tools, thin wrappers over ops.js so the HTTP
  * panel routes share one implementation with the agent tools.
@@ -17,7 +17,7 @@ import {
   writeManuscript, validateId,
   listManuscripts,
   revision, loadSettings,
-  todayString,
+  todayString, manuscriptDates, reminderDays,
   loadStatuses,
 } from './ops.js'
 
@@ -121,6 +121,8 @@ export function registerManuscriptTools(ctx, options) {
         manuscript_id: { type: 'string', description: '稿号，如 MS-2026-001。需唯一，作为文件名。' },
         title: { type: 'string', description: '稿件标题。' },
         authors: { type: 'string', description: '作者，多位用分号分隔。' },
+        reminder_start: {type:'string',description:'提醒起算日期 YYYY-MM-DD，默认今天。'},
+        reminder_days: {type:'integer',minimum:-1,maximum:36500,description:'提醒间隔的完整天数。-1 关闭，0 每天，2 表示跳过两天。'},
         due: { type: 'string', description: '初审截止日期，ISO 格式 YYYY-MM-DD。' },
         status: { type: 'string', description: `初始状态，默认"初审"。可选：${DEFAULT_STATUSES.join('/')}（可在工作台「状态管理」中自定义）。` },
         journal: { type: 'string', description: '期刊名。可选。' },
@@ -148,8 +150,11 @@ export function registerManuscriptTools(ctx, options) {
       const file = pathJoin(dir, `${id}.md`)
       if (existsSync(file)) throw new Error(`稿件 ${id} 已存在`)
       const extraTags = normalizeId(a.tags).split(/[,，;；]/).map(t => t.trim()).filter(Boolean)
+      const created=todayString()
+      const period=reminderDays(a.reminder_days===undefined?-1:a.reminder_days)
       const meta = {
-        type: 'manuscript', started: todayString(),
+        type: 'manuscript', created, started:created,
+        reminder_days:String(period),reminder_start:reminderStart(a.reminder_start,created),
         manuscript_id: id,
         title,
         authors: normalizeId(a.authors),
@@ -161,7 +166,7 @@ export function registerManuscriptTools(ctx, options) {
         tags: [...new Set(['manuscript', ...extraTags.filter(t => t !== 'manuscript')])],
         emails: [],
       }
-      const body = `\n# ${id} ${title}\n\n## 概览\n\n- 稿号：\`${id}\`\n- 状态：${status}\n- 截止：${meta.due || '待定'}\n- 作者：${meta.authors || '待填'}\n\n## 进度记录\n\n- ${todayString()} · 初稿录入。\n`
+      const body = `\n# ${id} ${title}\n\n## 概览\n\n- 稿号：\`${id}\`\n- 状态：${status}\n- 截止：${meta.due || '待定'}\n- 作者：${meta.authors || '待填'}\n\n## 进度记录\n\n- ${created} · 初稿录入。\n`
       await writeManuscript(file, meta, body, true)
       return { manuscript_id: id, file }
     },
@@ -258,6 +263,7 @@ export function registerManuscriptTools(ctx, options) {
       const emails = Array.isArray(meta.emails) ? meta.emails : []
       const emailCount = emails.length + reviewers.reduce((n, r) => n + (Array.isArray(r.emails) ? r.emails.length : 0), 0)
       return {
+        ...manuscriptDates(meta,body),
         manuscript_id: id, revision:revision(meta), round:(meta.rounds?.length || 0)+1,
         statuses:settings.statuses,closed:settings.closed,actions:editorialState(meta,settings).actions,
         decision:meta.decision || '',

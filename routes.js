@@ -1,7 +1,10 @@
+import { defaultPatterns, organize, ruleSettings, saveRules } from './mail-rules.js'
+import { checklist, states, qcFields, plan, summary, qcReport, applyAE } from './ae.js'
+import { phrases, labels } from './phrases.js'
 import { analysisList, startAnalysis, decideAnalysis } from './analysis.js'
 import { hostTools, flatFolderAllowed } from './thunderbird.js'
 import { locked, conflict } from './storage.js'
-import { correctHistory, recommendations, editorialState, transition, overview, editReviewer, updateRound, check } from './workflow.js'
+import { reminderStart, correctHistory, recommendations, editorialState, transition, overview, editReviewer, updateRound, check } from './workflow.js'
 import { pending,queueMail,changeMail,syncMailbox,folderId } from './mail.js'
 import { join } from 'node:path'
 /**
@@ -15,9 +18,9 @@ import {
   DEFAULT_STATUSES,
   readManuscript,
   writeManuscript,
-  listManuscripts,
+  listManuscripts, manuscriptDays,
   appendProgressLine,
-  todayString,
+  todayString, manuscriptDates, reminderDays,
   loadStatuses,
   loadSettings, revision,
   saveSettings,
@@ -98,6 +101,32 @@ function normalizeReviewersInput(raw, existing) {
 /** Default statuses shown as board columns (kept for backwards compatibility). */
 export const BOARD_COLUMNS = DEFAULT_STATUSES
 
+function managedTask(task,marker) {
+  return typeof task?.prompt==='string' && task.prompt.split(/\r?\n/,1)[0]===marker
+}
+
+export async function pauseManagedAI(options,schedule) {
+  const state=await loadEmailAutomation(options.root)
+  if (!schedule) {
+    check(!state.taskId,'自动化服务不可用，无法确认原 AI 任务是否暂停')
+    return
+  }
+  const marker=emailTaskMarker(options.root)
+  const listed=await schedule.list({limit:500})
+  check(Array.isArray(listed?.items),'无法读取 AI 定时任务')
+  const tasks=new Map(listed.items.map(task=>[task.id,task]))
+  if (state.taskId && !tasks.get(state.taskId)?.prompt) {
+    const saved=await schedule.view({id:state.taskId})
+    check(saved && (!saved.code || saved.code==='schedule_not_found'),'无法核实原 AI 定时任务')
+    if (!saved.code) tasks.set(saved.id,saved)
+  }
+  for (const task of tasks.values()) {
+    if (!managedTask(task,marker) || task.status!=='active') continue
+    const result=await schedule.edit({id:task.id,action:'update',patch:{active:false}},undefined,AbortSignal.timeout(30000))
+    check(result?.status==='paused','未能暂停 AI 定时任务，请检查自动化服务')
+  }
+}
+
 /** Register panel routes on ctx.webServer; returns the disposal. */
 export function registerPanelRoutes(ctx, options, access = {}) {
   const { root } = options
@@ -168,7 +197,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     if (state.taskId) {
       try {
         const current = await schedule.view({ id: state.taskId })
-        if (current && !current.code && typeof current.prompt === 'string' && current.prompt.includes(emailTaskMarkerValue)) {
+        if (current && !current.code && managedTask(current,emailTaskMarkerValue)) {
           return current
         }
       } catch { /* fall through to list search */ }
@@ -176,7 +205,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     try {
       const listed = await schedule.list({ limit: 500 })
       const found = (Array.isArray(listed?.items) ? listed.items : [])
-        .find(t => typeof t?.prompt === 'string' && t.prompt.includes(emailTaskMarkerValue))
+        .find(t => managedTask(t,emailTaskMarkerValue))
       if (found) return found
     } catch { /* unavailable or provider error */ }
     return null
@@ -261,7 +290,14 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     kind: 'exact',
     path: `${ROUTE_PREFIX}/board`,
     handler: async (_req, res) => {
-      const rows = await listManuscripts(root)
+      const today=todayString()
+      const dates=[-2,-1,0,1,2].map(offset=>new Date(Date.parse(today)+offset*86400000).toISOString().slice(0,10))
+      const byDay=await manuscriptDays(root,dates,today)
+      const rows=byDay[today]
+      const dailyTasks={}
+      for (const date of dates) {
+        if (date!==today) dailyTasks[date]=overview(byDay[date],date).tasks
+      }
       const { statuses: configured, closed } = await loadSettings(root)
       const extras = [...new Set(rows.map(r => r.status).filter(s => s && !configured.includes(s)))]
       const statuses = [...configured, ...extras]
@@ -269,7 +305,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         status,
         manuscripts: rows.filter(r => r.status === status),
       }))
-      sendOk(res, { columns, rows, today: todayString(), statuses, closed, ...overview(rows), pending: await pending(root) })
+      sendOk(res, { phrases, labels, checklist, states, qcFields, columns, rows, today, dailyTasks, statuses, closed, ...overview(rows,today), pending: await pending(root) })
     },
   })
 
@@ -359,6 +395,26 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     },
   })
 
+  reg({
+    kind:'exact',
+    path:ROUTE_PREFIX+'/mail-rules',
+    async handler(req,res) {
+      const payload=rules=>({...rules,defaultPatterns,account:options.account,
+        warning:access.getAIWarning?.() || '',
+        autoFile:!!(options.autoFile && options.flatFolders),hours:options.emailLookbackHours || 24})
+      const rules=await ruleSettings(options)
+      if(req.method==='GET') return sendOk(res,payload(rules))
+      if(req.method!=='POST') return sendErr(res,405,'method_not_allowed','GET or POST only')
+      const a=parseJsonBody(await readBody(req))
+      if(a.action==='settings') {
+        const next=await saveRules(options,a,()=>pauseManagedAI(options,getSchedule()))
+        return sendOk(res,payload(next))
+      }
+      check(['preview','run'].includes(a.action),'未知的整理操作')
+      return sendOk(res,await organize(options,callTool,rules,a.action==='preview'))
+    },
+  })
+
   // GET/POST /manuscript-desk/email-automation — review-mail workflow button and DSH Automation task.
   reg({
     kind: 'exact',
@@ -410,6 +466,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         }
         const a = parseJsonBody(await readBody(req))
         const action = normalizeId(a.action)
+        check((await ruleSettings(options)).ai,'请先在邮件整理设置中开启 AI 增强整理')
         const state = await loadEmailAutomation(root)
         const currentTime = state.time || fallbackTime
         const currentTimeZone = state.timeZone || fallbackTimeZone
@@ -482,6 +539,11 @@ export function registerPanelRoutes(ctx, options, access = {}) {
       try {
         const { meta, body } = await readManuscript(root, decodeURIComponent(id))
         sendOk(res, {
+          ...manuscriptDates(meta,body),
+          ae:plan(meta,todayString()), precheck:meta.precheck || {}, author_log:meta.author_log || [],
+          summary:summary(meta),qc:qcReport(meta),
+          rules:{ae_mode:meta.ae_mode || '',zero_target:meta.zero_target || '12',revision_type:meta.revision_type || '',
+            revision_sent:meta.revision_sent || '',revision_started:meta.revision_started || '',ms_link:meta.ms_link || '',author_email:meta.author_email || ''},
           recommendations, editorial: editorialState(meta,await loadSettings(root)),
           revision: revision(meta), rounds: meta.rounds || [], target: meta.target || '2',
           response: meta.response || '', decision: meta.decision || '', attachments: meta.attachments || '',
@@ -523,6 +585,11 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const settings = await loadSettings(root)
         const statuses = settings.statuses
         let event = ''
+        if (a.ae) {
+          check(a.revision && Object.keys(a).every(k=>['revision','ae'].includes(k)), '助手操作需单独提交并校验版本')
+          check(!settings.closed.includes(oldStatus),'已结稿，无法更新助手记录')
+          event=applyAE(meta,a.ae,todayString())
+        }
         if (a.history) {
           check(a.revision && Object.keys(a).every(k => ['revision','history'].includes(k)), '历史更正需要单独提交并校验版本')
           event = correctHistory(meta,a.history)
@@ -533,6 +600,20 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         }
         if (a.reviewer || a.reviewers || a.nextRound || a.round) check(!settings.closed.includes(oldStatus),'请先重新打开已结稿的稿件')
         if (a.status && a.status !== oldStatus) check(statuses.includes(a.status), '状态无效')
+        if (a.reminder_days!==undefined || a.reminder_start!==undefined) {
+          check(a.revision,'设置提醒周期需要校验稿件版本')
+          const period=reminderDays(a.reminder_days===undefined?meta.reminder_days ?? -1:a.reminder_days)
+          const start=reminderStart(a.reminder_start,meta.reminder_start || todayString())
+          if (period!==Number(meta.reminder_days ?? -1) || start!==meta.reminder_start) {
+            meta.reminder_days=String(period)
+            meta.reminder_start=start
+            const label=period===0?'每天':'间隔 '+period+' 天'
+            const schedule=settings.closed.includes(a.status || oldStatus)?'结稿期间全部提醒暂停':
+              '提醒日期 '+manuscriptDates(meta,body).reminder_date
+            event=period<0?'周期提醒关闭 · 起算 '+start:
+              '提醒周期 · '+label+' · 起算 '+start+' · '+schedule
+          }
+        }
         let changed = !!event
         let reviewersChanged = false
         if (typeof a.status === 'string' && statuses.includes(a.status)) {
@@ -652,6 +733,8 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const statuses = await loadStatuses(root)
         if (a.status && !statuses.includes(a.status)) return sendErr(res,400,'bad_request','无效的稿件阶段')
         const created = await callTool('ms_new', {
+          reminder_start:reminderStart(a.reminder_start),
+          reminder_days:reminderDays(a.reminder_days===undefined?-1:a.reminder_days),
           manuscript_id: id,
           title,
           authors: normalizeId(a.authors),
@@ -685,7 +768,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
           warning: folderWarning,
         })
       } catch (error) {
-        return sendErr(res, 500, 'create_failed', error instanceof Error ? error.message : String(error))
+        return sendErr(res, error.statusCode || 500, 'create_failed', error instanceof Error ? error.message : String(error))
       }
     },
   })

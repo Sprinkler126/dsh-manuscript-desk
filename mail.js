@@ -300,7 +300,7 @@ export function folderId(folder,prefix) {
   return folder.startsWith(prefix+'.') || folder.startsWith(prefix+'/') ? folder.slice(prefix.length+1) : folder
 }
 
-async function fileLinkedInbox(root,call,account,ids,targets,entries,report) {
+export async function fileLinkedInbox(root,call,account,ids,targets,entries,report,selected=null) {
   const seen=new Set(entries.flatMap(e=>e.emails.map(m=>normalizeMessageId(m.message_id))))
   const candidates=new Map()
   for (const [id,target] of targets) {
@@ -311,7 +311,7 @@ async function fileLinkedInbox(root,call,account,ids,targets,entries,report) {
     }
     for (const group of [meta,...meta.reviewers]) for (const m of group.emails) {
       const mid=normalizeMessageId(m.id)
-      if (!mid || seen.has(mid) || m.folder!=='INBOX' || m.direction==='outbound' || /@example\.invalid>?$/i.test(mid)) continue
+      if (!mid || (selected && !selected.has(mid)) || seen.has(mid) || m.folder!=='INBOX' || m.direction==='outbound' || /@example\.invalid>?$/i.test(mid)) continue
       candidates.set(mid,{id,target,m,version:revision(meta)})
     }
   }
@@ -326,6 +326,11 @@ async function fileLinkedInbox(root,call,account,ids,targets,entries,report) {
       check(owners.get(mid)?.size===1 && owners.get(mid).has(id),'关联不唯一')
       const source=await locateMail(call,account,id,{...m,mid},cache,true)
       check(decision || !subjectConflict(source.subject,id,ids),'主题与稿号冲突')
+      if (selected) {
+        const expected=selected.get(mid)
+        check(expected.reference && expected.reference===source.reference && expected.subject===source.subject &&
+          expected.unread===source.unread && expected.id===id,'邮件或归属已变化，未移动')
+      }
       check(revision((await readManuscript(root,id)).meta)===version,'稿件已修改，请重新同步')
       const saved=await moveInbox(call,account,source,target.folder)
       target.emails.push({...saved,direction:m.direction})
@@ -337,11 +342,16 @@ async function fileLinkedInbox(root,call,account,ids,targets,entries,report) {
 }
 
 const syncing=new Set()
+export async function withMailboxSync(root,work) {
+  check(!syncing.has(root),'邮件整理或同步正在进行中')
+  syncing.add(root)
+  try { return await work() } finally { syncing.delete(root) }
+}
+
 export async function syncMailbox(options,call,account,prefix) {
   const {root,flatFolders,autoFile}=options
-  check(!syncing.has(root),'邮件同步正在进行中')
-  syncing.add(root)
-  try {
+  return withMailboxSync(root,async()=>{
+
     const ids=flatFolders ? (await manuscriptIds(root)).filter(id=>flatFolderAllowed(id,prefix)) : []
     return await syncThunderbird(call,account,prefix,flatFolders ? new Set(ids) : null,async(entries,complete,available,verified)=>{
       if (!flatFolders || account!==options.account || prefix!==options.folderPrefix)
@@ -393,5 +403,5 @@ export async function syncMailbox(options,call,account,prefix) {
       const result=await syncFolders(root,prefix,local,false,full && !ambiguous)
       return {...result,...report,errors:[...report.errors,...result.errors]}
     })
-  } finally { syncing.delete(root) }
+  })
 }

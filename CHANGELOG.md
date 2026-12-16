@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.23.0
+
+- Preview and organize INBOX headers using manuscript IDs and configurable MDPI-style patterns. Group new manuscripts for confirmation and support daily matching. AI organization is now opt-in.
+
+## 1.22.2
+
+- Start daily reminders on the selected date. Explain paused reminders when creating or editing closed manuscripts.
+
+## 1.22.1
+
+- Browse daily tasks for today and the two calendar days on either side.
+
+## 1.22.0
+
+- Record manuscript creation dates independently of review rounds and label estimates for older records.
+- Add recurring calendar reminders with editable start dates, interval presets and automatic daily task refresh.
+
+## 1.21.0
+
+- Add 73 editable communication templates, author question matching, material checklists and copy-only Chromium extension.
+- Add per-manuscript Brain Sciences reminders, recruitment counts, QC forms, office requests and round summaries.
+
 ## 1.20.0
 
 - Reconcile missing folders and linked INBOX messages during flat-mode sync with automatic filing enabled.

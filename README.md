@@ -23,7 +23,7 @@ Today's tasks and ms_today share one card per manuscript, sorted by priority the
 - **Manuscript detail** — edit metadata; add, edit, and remove reviewers; view emails grouped by manuscript or reviewer (newest first); view the full progress log and append progress notes.
 - **Delete manuscript** — available from the detail header. The confirmation dialog requires typing the full manuscript ID. Only the Markdown note is deleted; Thunderbird emails and folders are not touched.
 - **Status manager** — add, rename, reorder, and remove review stages. Renaming migrates existing manuscripts. Removing a non-empty stage requires choosing a migration target; manuscripts are moved and a progress entry is appended.
-- **Email organization** — the **📬 整理邮件** toolbar button opens a panel for a one-off run or a daily DSH Automation task. Each run opens a fresh standard session, builds a manuscript index, delegates a read-only mailbox scan to `mail_assistant`, attaches only high-confidence matches, records uncertain matches as manual follow-ups, and writes a report under `邮件整理/`.
+- **Email organization** — preview and group INBOX headers by manuscript ID, with optional daily matching. AI assistance is off by default.
 - **Agent tools** — `ms_new`, `ms_list`, `ms_get`, `ms_update_status`, `ms_update_reviewer`, `ms_attach_email`, `ms_detach_email`, and `ms_sync_folders`.
 - **Review workflow skill** — `manuscript-review-desk`, with status workflow rules, safety rules, and email classification conventions.
 - **Markdown vault** — every manuscript is a `.md` file with YAML frontmatter under `Manuscripts/`, so the vault can be backed up, versioned, or opened in Obsidian with Dataview.
@@ -99,11 +99,13 @@ The [host MCP row](examples/cordis.thunderbird-mcp.example.yml) enables **同步
 
 With `folder_mode: flat` and `auto_file: true`, **同步邮件** also creates missing folders and moves uniquely linked current-round INBOX mail after a complete scan. Existing legacy folders are reused. The plugin verifies Message-ID and read state after MOVE. Expand the summary to create a local manuscript for a suggested folder, enter its title, then sync again. Sync never changes editorial decisions.
 
-The separate [mail preset](examples/cordis.mail-assistant.example.yml) and schedule service enable **整理邮件**, which scans INBOX only. See the [deployment playbook](docs/AGENT_DEPLOY.md) for account configuration and checks.
+The separate [mail preset](examples/cordis.mail-assistant.example.yml) and schedule service enable **AI 增强整理**, which scans INBOX only. See the [deployment playbook](docs/AGENT_DEPLOY.md) for account configuration and checks.
 
 ## Email organization and DSH Automation
 
-Open the workbench and click **📬 整理邮件**:
+Open **📬 整理邮件** to preview or apply subject matching. Existing IDs match whole tokens regardless of case. New IDs default to a journal code and 6–8 digits separated by a hyphen. In comma-separated patterns, # matches a digit, ? one alphanumeric character and * any number of alphanumeric characters. Confirm new manuscripts and run again. Multi-ID messages require manual review. Daily matching runs on the host clock while DSH is online.
+
+AI is off by default. The plugin attempts to pause existing managed AI tasks on startup when disabled. Enable AI, save and open **AI 增强整理** for these options.
 
 - **立即整理一次** creates a fresh DSH session (configured preset, working directory from `session_cwd`), then the main session:
   1. reads the manuscript index with `ms_list` / `ms_get`;

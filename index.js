@@ -6,7 +6,9 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { registerManuscriptTools } from './tools.js'
-import { registerPanelRoutes } from './routes.js'
+import { hostTools } from './thunderbird.js'
+import { ruleSettings, runDailyRules } from './mail-rules.js'
+import { registerPanelRoutes, pauseManagedAI } from './routes.js'
 import { resolveDeskOptions } from './ops.js'
 
 export const inject = ['tools', 'skills']
@@ -23,12 +25,18 @@ export async function apply(ctx, config) {
   ctx.logger.info(`manuscript desk root: ${options.root}`)
 
   const disposers = []
-  let scheduleService
+  let scheduleService, aiWarning
 
   // Optional DSH Automation service: the workbench uses it for email-organization
   // sessions and scheduled tasks. The plugin still loads if it is unavailable.
   ctx.inject(['schedule'], (scheduleCtx) => {
     scheduleService = scheduleCtx.schedule
+    ruleSettings(options).then(rules=>rules.ai ? undefined : pauseManagedAI(options,scheduleCtx.schedule))
+      .then(()=>{ aiWarning='' })
+      .catch(e=>{
+        aiWarning='无法确认旧 AI 定时任务是否已暂停，请在 DSH 自动化任务中核对。'+e.message
+        ctx.logger.warn(aiWarning)
+      })
     ctx.logger.info('manuscript desk: schedule service ready')
     return () => {
       if (scheduleService === scheduleCtx.schedule) scheduleService = undefined
@@ -42,9 +50,13 @@ export async function apply(ctx, config) {
   // The callback runs when webServer is ready and is auto-disposed on plugin unload.
   ctx.inject(['webServer'], (webCtx) => {
     try {
-      const dispose = registerPanelRoutes(webCtx, options, { getSchedule: () => scheduleService })
+      const dispose = registerPanelRoutes(webCtx, options, { getSchedule: () => scheduleService, getAIWarning:()=>aiWarning })
       ctx.logger.info('manuscript desk: panel routes registered')
-      return dispose
+      const call=hostTools(webCtx)
+      const timer=setInterval(()=>runDailyRules(options,call)
+        .catch(e=>ctx.logger.warn('定时匹配邮件失败：'+e.message)),60000)
+      timer.unref()
+      return ()=>{ clearInterval(timer); dispose() }
     } catch (err) {
       ctx.logger.warn(`manuscript desk: panel routes failed: ${String(err)}`)
     }

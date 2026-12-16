@@ -145,6 +145,11 @@ globalThis.fetch = async (url, opts) => {
   } else if (u.endsWith('/delete')) {
     lastPost = { path: '/delete', body: JSON.parse(opts.body) }
     value = { manuscript_id: 'MS-1' }
+  } else if (u.endsWith('/mail-rules')) {
+    const body=opts?.body ? JSON.parse(opts.body) : {}
+    if(body.action) lastPost={path:'/mail-rules',body}
+    value=body.action==='preview' ? {preview:true,scanned:1,groups:[{id:'brainsci-1234567',count:1,known:false}],errors:[]} :
+      {account:'account3',hours:24,patterns:'*-#######',ai:false,daily:false,time:'09:00',...body}
   } else if (u.endsWith('/email-automation')) {
     const baseTask = {
       id: 'schedule-test-1', title: '审稿工作台 · 邮件整理', status: 'paused', kind: 'daily',
@@ -207,16 +212,65 @@ board = renderWith(boardCaptured, {}, board.hooks)
 
 const boardText = textOf(board.tree)
 const boardHooks = [...board.hooks]
-const todayBtn = buttonByText(board.tree,'今日待办 · 1')
+const todayBtn = buttonByText(board.tree,'每日待办 · 1')
 check('task count uses manuscript count',!!todayBtn)
 todayBtn.props.onClick()
 const tasksView = renderWith(boardCaptured,{},board.hooks)
 let listEl
 walk(tasksView.tree,n=>{if(n.type?.name==='WorkList')listEl=n})
 const listTree=renderWith(listEl.type,listEl.props,[]).tree
+check('daily tasks has five dates', ['每日待办 · 2026-12-15','前天','12/13','昨天','今天','明天','后天','12/17'].every(x=>textOf(listTree).includes(x)))
 const cards=[]
 walk(listTree,n=>{if(n.props?.className==='msd-task')cards.push(n)})
 check('one card retains all reminders and deadline',cards.length===1 && ['建议补邀 1 人','邀请需跟进','已逾期 5 天'].every(t=>textOf(cards[0]).includes(t)))
+const mixedTask = {...listEl.props.st.tasks[0],notices:[
+  {kind:'action',label:'建议补邀 1 人'},
+  {kind:'reminder',label:'周期提醒 · 每天'},
+  {kind:'reminder',label:'已逾期 5 天',deadline:true}
+]}
+const filteredProps = {...listEl.props,st:{...listEl.props.st,tasks:[mixedTask]}}
+let filtered = renderWith(listEl.type,filteredProps,[])
+for (const label of ['需要操作 1','需要提醒 1','等待他人 0','全部 1']) {
+  const button = buttonByText(filtered.tree,label)
+  check('daily task filter is available: '+label,!!button)
+  button?.props.onClick()
+  filtered = renderWith(listEl.type,filteredProps,filtered.hooks)
+  const result = textOf(filtered.tree)
+  check('daily task filter updates results: '+label,
+    buttonByText(filtered.tree,label)?.props['aria-pressed']===true &&
+    (label==='等待他人 0' ? result.includes('没有匹配的待办') && !result.includes('建议补邀 1 人')
+      : ['建议补邀 1 人','周期提醒 · 每天','已逾期 5 天'].every(text=>result.includes(text))))
+}
+const futureDate = '2026-12-17'
+const legacyTask = {...listEl.props.st.tasks[0],priority:1,group:'需要我操作',
+  reason:'周期提醒 · 间隔 2 天；意见已收齐，请准备编辑决定',
+  deadline:'剩余 4 天',due:'2026-12-21'}
+const legacyProps = {...listEl.props,date:futureDate,
+  st:{...listEl.props.st,dailyTasks:{[futureDate]:[legacyTask]}}}
+let legacy = renderWith(listEl.type,legacyProps,[])
+const reminderFilter = buttonByText(legacy.tree,'需要提醒 1')
+reminderFilter?.props.onClick()
+legacy = renderWith(listEl.type,legacyProps,legacy.hooks)
+const legacyPills = []
+walk(legacy.tree,n=>{
+  if (n.type==='span' && n.props.className==='msd-task-pill') legacyPills.push([n.props['data-kind'],textOf(n)])
+})
+check('legacy future task shows recurring reminder and editor action as separate bubbles',
+  !!reminderFilter && JSON.stringify(legacyPills)===JSON.stringify([
+    ['reminder','周期提醒 · 间隔 2 天'],
+    ['action','意见已收齐，请准备编辑决定']
+  ]) && textOf(legacy.tree).includes('剩余 4 天'))
+const recurringOnly = {...legacyTask,deadline:'',due:''}
+const recurringProps = {...legacyProps,st:{...legacyProps.st,dailyTasks:{[futureDate]:[recurringOnly]}}}
+check('legacy recurring reminder counts without a due date',
+  !!buttonByText(renderWith(listEl.type,recurringProps,[]).tree,'需要提醒 1'))
+for (const notices of [undefined,[{kind:'reminder',label:'剩余 4 天',deadline:true}],[]]) {
+  const deadlineOnly = {...legacyTask,priority:3,reason:'',notices}
+  const deadlineProps = {...legacyProps,st:{...legacyProps.st,dailyTasks:{[futureDate]:[deadlineOnly]}}}
+  const deadlineTree = renderWith(listEl.type,deadlineProps,[]).tree
+  check('deadline remains visible without counting as a reminder',
+    !!buttonByText(deadlineTree,'需要提醒 0') && textOf(deadlineTree).includes('剩余 4 天'))
+}
 board=renderWith(boardCaptured,{},boardHooks)
 check('toolbar keeps new/sync/status/refresh controls',
   ['＋ 新建稿件', '📬 整理邮件', '🔄 同步邮件', '⚙ 状态', '↻ 刷新'].every(t => boardText.includes(t)))
@@ -409,6 +463,24 @@ if (emailEl) {
   for (const fn of email.effects) fn()
   await new Promise(r => setTimeout(r, 0))
   email = renderWith(emailEl.type, emailEl.props, email.hooks)
+  check('match mode default',buttonByText(email.tree,'预览匹配') && !buttonByText(email.tree,'打开 AI 增强整理'))
+  await buttonByText(email.tree,'预览匹配').props.onClick()
+  email=renderWith(emailEl.type,emailEl.props,email.hooks)
+  check('preview shows candidates',lastPost.body.action==='preview' && textOf(email.tree).includes('brainsci-1234567'))
+  let aiToggle
+  walk(email.tree,n=>{if(n.type==='input' && n.props.type==='checkbox') aiToggle=n})
+  aiToggle.props.onChange({target:{checked:true}})
+  email=renderWith(emailEl.type,emailEl.props,email.hooks)
+  await buttonByText(email.tree,'保存设置').props.onClick()
+  email=renderWith(emailEl.type,emailEl.props,email.hooks)
+  hookState=board.hooks
+  buttonByText(email.tree,'打开 AI 增强整理').props.onClick()
+  board=renderWith(boardCaptured,{},board.hooks)
+  walk(board.tree,n=>{if(n.type?.name==='AIOrganizerModal') emailEl=n})
+  email=renderWith(emailEl.type,emailEl.props,[])
+  for(const fn of email.effects) fn()
+  await new Promise(r=>setTimeout(r,0))
+  email=renderWith(emailEl.type,emailEl.props,email.hooks)
   const emailText = textOf(email.tree)
   check('email modal shows manual and schedule controls',
     ['立即整理一次', '每天自动整理', '保存定时设置'].every(t => emailText.includes(t)))

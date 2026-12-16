@@ -29,6 +29,44 @@ window.__ModuleLoader__.load({
       }
       el.textContent = `
 /* === dsh-manuscript-desk v3 === */
+.msd-modal.ae-dialog{position:fixed;margin:auto;inset:0;max-width:96vw;width:960px;height:min(780px,91vh);max-height:94dvh;padding:0;border:1px solid #8884;color:inherit;font:inherit;font-size:13px;line-height:1.55}
+.ae-dialog::backdrop{background:#10192775}
+.ae-dialog:not([open]){display:none}
+.ae-dialog .msd-modal-top{align-items:center;flex-wrap:wrap}
+.ae-dialog .msd-input{max-width:100%;min-width:0}
+.ae-dialog select option{color:CanvasText;background:Canvas}
+.ae-dialog .msd-btn{font-size:13px;min-height:32px}
+.ae-dialog .msd-btn:disabled{opacity:.55;cursor:default}
+.ae-dialog :is(button,input,select,textarea):focus-visible{outline:2px solid #4786cd;outline-offset:-2px}
+.ae-dialog label{display:block;font-size:12px;margin:6px 0;min-width:0}
+.ae-dialog label .msd-input{display:block;width:100%;margin:4px 0}
+.ae-dialog input[aria-invalid=true]{border-color:#bc802a}
+.ae-split{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0;flex:1}
+.ae-scroll{overflow:auto;min-height:0;overscroll-behavior:contain;padding:12px 20px 20px;overflow-wrap:anywhere}
+.ae-catalog{min-height:0;padding:12px;display:flex;flex-direction:column;border-right:1px solid #8884}
+.ae-catalog>.msd-input{flex:none}
+.ae-catalog .ae-scroll{flex:1;padding:0;margin-top:8px}
+.ae-item{display:flex;align-items:center;border-bottom:1px solid #8883;gap:3px;padding:2px}
+.ae-item:hover,.ae-item[data-selected=true]{background:#4985cf18}
+.ae-item[data-selected=true]{box-shadow:inset 3px 0 #4985cf;font-weight:600}
+.ae-item .msd-btn{border:0;text-align:left;padding:6px;white-space:normal}
+.ae-item button:first-of-type{flex:1}
+.ae-item button:last-child{font-size:18px}
+.ae-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:4px 14px;border:none;padding:0;margin:10px 0}
+.ae-preview{white-space:pre-wrap;background:#8881;padding:16px;line-height:1.75;font-size:14px;overflow-wrap:anywhere;border:1px solid #8883;border-radius:6px}
+.ae-dialog .msd-tabs{gap:3px;padding:4px 12px}
+.ae-dialog .msd-tabs button{padding:4px 8px}
+.ae-dialog .msd-tabs [role=status]{color:inherit;max-width:100%;overflow-wrap:anywhere}
+@media(max-width:690px){
+.ae-split{grid-template-columns:minmax(0,1fr);grid-template-rows:216px minmax(240px,1fr)}
+.ae-catalog{border-bottom:1px solid #8884;border-right:0;padding:6px 12px}
+.ae-dialog .msd-modal-top{padding:8px}
+.ae-dialog .msd-modal-top strong{display:none}
+.ae-dialog .msd-tabs button{font-size:12px;padding:3px}
+.ae-dialog .ae-scroll{padding:8px 12px}
+.msd-modal.ae-dialog{overflow:auto}
+}
+
 *{box-sizing:border-box}
 .msd-tabs,.msd-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .msd-tabs{padding:5px 16px;border-bottom:1px solid #8883}
@@ -40,15 +78,30 @@ window.__ModuleLoader__.load({
 .msd-line summary{cursor:pointer;font-weight:600}
 .msd-actions{margin-top:8px}
 .msd-actions select.msd-input{flex:1 1 160px;min-width:0;width:auto;max-width:min(100%,320px)}
-.msd-task-group{max-width:1120px;margin:20px 0}
-.msd-task-group h4{margin:0 0 8px}
+.msd-task-list{max-width:1120px;margin:12px 0}
+.msd-day-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;max-width:720px;margin-bottom:10px}
+.msd-day-strip button{display:flex;align-items:center;justify-content:center;gap:3px 8px;flex-wrap:wrap;padding:9px 3px;border:1px solid #8885;border-radius:7px;color:inherit;background:transparent;font:inherit;cursor:pointer}
+.msd-day-strip button:hover{background:#4985cf16}
+.msd-day-strip button[aria-pressed=true]{color:white;background:#185bb6;border-color:#185bb6}
+.msd-day-strip button:focus-visible{outline:2px solid #4985cf;outline-offset:2px}
+.msd-day-strip small{flex-basis:100%;font-size:12px}
+@media(max-width:560px){.msd-day-strip{gap:3px}.msd-day-strip button{font-size:12px;flex-direction:column}.msd-day-strip small{font-size:11px;flex:auto}}
+.msd-task-filters,.msd-task-notices{display:flex;flex-wrap:wrap;gap:6px}
+.msd-task-filters{margin:12px 0}
+.msd-task-pill{display:inline-block;padding:2px 9px;border:1px solid transparent;border-radius:999px;font:inherit;font-size:12px;line-height:1.5;background:#eaedf1;color:#39485b}
+.msd-task-pill[data-kind="action"]{background:#e4efff;color:#173f78}
+.msd-task-pill[data-kind="reminder"]{background:#fff0d3;color:#714408}
+.msd-task-filters button{min-height:32px;cursor:pointer}
+.msd-task-filters button:hover{border-color:currentColor}
+.msd-task-filters button[aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor;font-weight:600}
+.msd-task-filters button:focus-visible,.msd-task:focus-visible{outline:2px solid #4985cf;outline-offset:2px}
+.msd-task-filter-count{margin-inline-start:5px;font-variant-numeric:tabular-nums}
+.msd-task-notices+small{margin-top:4px}
 .msd-task{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:16px;text-align:left;width:100%;font:inherit;line-height:1.65;background:rgba(128,128,128,.045);border:1px solid #8884;border-radius:9px;padding:13px 16px;margin:8px 0;color:inherit;cursor:pointer;overflow-wrap:anywhere}
 .msd-task small,.msd-task strong{display:block}
 .msd-task small{font-size:12px;color:var(--dsw-alias-label-secondary,inherit);opacity:.82}
 .msd-task strong{font-size:14px}
 .msd-task-end{text-align:right;font-variant-numeric:tabular-nums}
-.msd-task[data-rank="0"]{border-left:3px solid #e0684e}
-.msd-task[data-rank="1"]{border-left:3px solid #5488dc}
 .msd-pair{display:flex;justify-content:space-between;max-width:680px}
 @media(max-width:640px){.msd-task{grid-template-columns:1fr;gap:6px}.msd-task-end{display:flex;gap:10px;text-align:left}}
 .msd-modal .msd-modal-tabs{overflow-x:auto;white-space:nowrap}
@@ -401,6 +454,18 @@ body[data-ds-dark-theme] .msd-card{background:rgba(255,255,255,.045);border-colo
 .msd-note-row .msd-input{min-width:0}
 body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06)}
 .msd-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.msd-period{min-width:0;margin:8px 0 14px;padding:0;border:0}
+.msd-period legend{font-weight:600;font-size:13px;padding:0}
+.msd-period .msd-actions{gap:6px}
+.msd-period .msd-btn{font-size:12px;padding:6px 10px}
+.msd-period .msd-btn[aria-pressed=true]{background:#185bb6;color:#fff;border-color:#185bb6}
+.msd-period label{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.msd-period input.msd-input{width:auto;flex:none}
+.msd-period input[type=number]{width:85px}
+body[data-ds-dark-theme] .msd-period input{color-scheme:dark}
+.msd-period :focus-visible{outline:2px solid #4985cf;outline-offset:2px}
+.msd-period small{display:block;margin-top:8px;line-height:1.6;font-size:12px;font-variant-numeric:tabular-nums}
+.msd-card-dates{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;font-variant-numeric:tabular-nums;margin:4px 0}
 @media(max-width:520px){.msd-form-grid{grid-template-columns:1fr}}
 .msd-status-row{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .msd-status-row .msd-input{min-width:0}
@@ -580,6 +645,9 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         h('div', { className: 'msd-card-title', title: m.title || '(无标题)' }, m.title || '(无标题)'),
         m.authors && h('div', { className: 'msd-card-authors','data-copy':m.authors, title: String(m.authors) }, `✍ ${m.authors}`),
         venue && h('div', { className: 'msd-card-journal', title: venue }, venue),
+        h('div',{className:'msd-card-dates'},
+          h('span',null,'创建 '+(m.created || '未知')+(m.created_estimated?'（推算）':'')),
+          !m.closed && m.reminder_date && (m.reminder_date===today?h('strong',null,'今日周期提醒'):h('span',null,'提醒 '+m.reminder_date))),
         m.due && h('div', {
           className: 'msd-card-due',
           'data-ov': isOv ? '1' : '0',
@@ -659,13 +727,53 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('button', { className: 'msd-btn primary', onClick: submit }, '保存')))
     }
 
-    function MetaForm({ initial, onSave, onCancel }) {
+    function periodError(f) {
+      if (!/^(?:-1|0|[1-9]\d*)$/.test(f.reminder_days) || Number(f.reminder_days)>36500) return '请输入 -1 到 36500 之间的整数'
+      if (!f.reminder_start || f.reminder_start<'1000-01-01' || f.reminder_start>'9899-12-31') return '请填写有效的起算日期'
+      return ''
+    }
+    const periodLabel=n=>n<0?'不提醒':n===0?'每天':'间隔 '+n+' 天'
+    function nextReminder(start,interval,day) {
+      const elapsed=(Date.parse(day)-Date.parse(start))/86400000
+      const step=interval+1
+      return addDays(start,Math.max(interval===0?0:1,Math.ceil(elapsed/step))*step)
+    }
+    function ReminderPeriod({form,setForm,today,status}) {
+      const day=today || localDateStr()
+      const start=form.reminder_start
+      const n=Number(form.reminder_days)
+      const error=periodError(form)
+      const set=(key,value)=>setForm(prev=>({...prev,[key]:value}))
+      let preview='仅关闭周期提醒，流程和截止提醒仍保留。'
+      if (isClosedStatus(status)) {
+        preview='当前状态为「'+status+'」，全部提醒已暂停。设置可以保存，结稿期间不会出现在每日待办。'
+      } else if (!error && n>=0) {
+        const step=n+1
+        const next=nextReminder(start,n,day)
+        preview=(n===0?'从起算当天开始，每天提醒':'跳过 '+n+' 天，每 '+step+' 天提醒一次')+' · '+
+          (next===day?'今天提醒，下次 '+addDays(next,step):'下次提醒 '+next)
+      }
+      return h('fieldset',{className:'msd-period'},
+        h('legend',null,'提醒周期'),
+        h('div',{className:'msd-actions'},...[-1,0,1,2,3,5,7].map(k=>
+          h('button',{type:'button',key:k,className:'msd-btn','aria-pressed':form.reminder_days===String(k),
+            onClick:()=>set('reminder_days',String(k))},k<0?'不提醒':k===0?'每天':k+' 天')),
+          h('label',null,'自定义',h('input',{className:'msd-input',type:'number',min:-1,max:36500,step:1,
+            'aria-label':'自定义提醒间隔',value:form.reminder_days,onChange:e=>set('reminder_days',e.target.value)}),'天')),
+        h('div',{className:'msd-actions'},h('label',null,'起算日期',
+          h('input',{type:'date',className:'msd-input',min:'1000-01-01',max:'9899-12-31',value:start,onChange:e=>set('reminder_start',e.target.value)})),
+          h('button',{type:'button',className:'msd-btn',onClick:()=>set('reminder_start',day)},'重置为今天')),
+        h('small',{role:'status'},error || preview))
+    }
+
+    function MetaForm({ initial, onSave, onCancel, today }) {
       const [f, setF] = useState(() => ({
         title: String(initial?.title ?? ''),
         authors: String(initial?.authors ?? ''),
         journal: String(initial?.journal ?? ''),
         category: String(initial?.category ?? ''),
         due: String(initial?.due ?? ''),
+        reminder_days:String(initial?.reminder_days ?? -1),reminder_start:initial?.reminder_start || today || localDateStr(),
         tags: (initial?.tags || []).filter(t => t !== 'manuscript').map(t => String(t)).join(', '),
       }))
       const [err, setErr] = useState(null)
@@ -676,7 +784,12 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       function submit() {
         if (!f.title.trim()) { setErr('标题必填'); return }
         setErr(null)
-        onSave({ ...f, title: f.title.trim() })
+        const {reminder_days,reminder_start,...fields}=f
+        if (Number(reminder_days)!==(initial.reminder_days ?? -1) || reminder_start!==(initial.reminder_start || today || localDateStr())) {
+          fields.reminder_days=Number(reminder_days)
+          fields.reminder_start=reminder_start
+        }
+        onSave({ ...fields, title: f.title.trim() })
       }
       return h('div', { className: 'msd-form-card' },
         err && h('div', { className: 'msd-form-err' }, err),
@@ -684,14 +797,16 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           field('标题', 'title'), field('作者', 'authors'),
           field('期刊', 'journal'), field('类别', 'category'),
           field('审稿截止', 'due', 'date'), field('标签（逗号分隔）', 'tags')),
+        h(ReminderPeriod,{form:f,setForm:setF,today,status:initial.status}),
         h('div', { style: { display: 'flex', gap: 6, justifyContent: 'flex-end' } },
           h('button', { className: 'msd-btn', onClick: onCancel }, '取消'),
-          h('button', { className: 'msd-btn primary', onClick: submit }, '保存')))
+          h('button', { className: 'msd-btn primary', onClick: submit,disabled:!!periodError(f) }, '保存')))
     }
 
-    function NewManuscriptModal({ initialFolder, statuses, onClose, onCreated }) {
+    function NewManuscriptModal({ initialFolder, statuses, onClose, onCreated, today }) {
       const list = Array.isArray(statuses) && statuses.length ? statuses : ['初审', '外审', '返修', '终审', '录用', '退稿']
       const [f, setF] = useState({
+        reminder_days:'-1',reminder_start:today || localDateStr(),
         manuscript_id: initialFolder?.id || '', title: '', authors: '', journal: '', category: '', due: '', status: list[0], tags: '',
       })
       const [err, setErr] = useState(null)
@@ -710,7 +825,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         if (!f.title.trim()) { setErr('标题必填'); return }
         setBusy(true); setErr(null)
         try {
-          const r = await apiPost('/new', { ...f, existing_folder:initialFolder?.folder })
+          const r = await apiPost('/new', { ...f, reminder_days:Number(f.reminder_days),existing_folder:initialFolder?.folder })
           onCreated(r)
         } catch (e) { setErr(e.message) } finally { setBusy(false) }
       }
@@ -719,7 +834,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('div', { className: 'msd-modal-top' },
             h('div', { className: 'msd-modal-title-block' },
               h('div', { className: 'msd-modal-title' }, '＋ 新建稿件'),
-              h('div', { className: 'msd-modal-journal' }, initialFolder ? '使用已有文件夹 '+initialFolder.folder+'，保存后请再次同步邮件' : '保存本地稿件，并尝试在 Thunderbird 创建对应文件夹')),
+              h('div', { className: 'msd-modal-journal' }, initialFolder?.fromMatch ? '请核对稿号并填写标题，建稿时会尝试创建邮箱文件夹，之后请再次匹配' : initialFolder ? '使用已有文件夹 '+initialFolder.folder+'，保存后请再次同步邮件' : '保存本地稿件，并尝试在 Thunderbird 创建对应文件夹')),
             h('button', { className: 'msd-modal-close', onClick: onClose, 'aria-label': '关闭' }, '✕')),
           h('div', { className: 'msd-modal-body' },
             err && h('div', { style: { color: '#dc2626', marginBottom: 8 } }, err),
@@ -731,14 +846,106 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               h('div', { className: 'msd-field', style: { marginBottom: 8 } },
                 h('div', { className: 'msd-fl' }, '初始状态'),
                 h('select', { className: 'msd-input', value: f.status, onChange: upd('status'), style: { width: '100%' } },
-                  ...list.map(s => h('option', { key: s, value: s }, s)))))),
+                  ...list.map(s => h('option', { key: s, value: s }, s))))),
+            h(ReminderPeriod,{form:f,setForm:setF,today,status:f.status})),
           h('div', { className: 'msd-modal-footer' },
             h('button', { className: 'msd-btn', onClick: onClose }, '取消'),
-            h('button', { className: 'msd-btn primary', onClick: submit, disabled: busy }, busy ? '创建中…' : '创建稿件'))))
+            h('button', { className: 'msd-btn primary', onClick: submit, disabled: busy || !!periodError(f) }, busy ? '创建中…' : '创建稿件'))))
     }
 
     // ── Email organizer modal (manual run + DSH Automation schedule) ───────
-    function EmailOrganizerModal({ onClose }) {
+    function EmailOrganizerModal({ onClose, onAI, onNew }) {
+      const [saved,setSaved]=useState(null)
+      const [form,setForm]=useState(null)
+      const [busy,setBusy]=useState('')
+      const [err,setErr]=useState('')
+      const [report,setReport]=useState(null)
+      const [notice,setNotice]=useState('')
+      useEffect(()=>{
+        apiGet('/mail-rules').then(r=>{ setSaved(r); setForm(r) }).catch(e=>setErr(e.message))
+      },[])
+      useEffect(()=>{
+        const escape=e=>{ if(e.key==='Escape' && !busy) onClose() }
+        document.addEventListener('keydown',escape)
+        return ()=>document.removeEventListener('keydown',escape)
+      },[busy])
+      const dirty=form && ['patterns','ai','daily','time'].some(k=>form[k]!==saved[k])
+      function change(patch) {
+        setForm({...form,...patch})
+        setNotice('')
+        setErr('')
+      }
+      async function submit(action) {
+        setBusy(action)
+        setErr('')
+        setNotice('')
+        setReport(null)
+        try {
+          const {patterns,ai,daily,time}=form
+          const result=await apiPost('/mail-rules',action==='settings'?{action,patterns,ai,daily,time}:{action})
+          if(action==='settings') {
+            setSaved(result)
+            setForm(result)
+            setNotice('设置已保存')
+          } else {
+            setReport(result)
+            if(action==='run') await reload()
+          }
+        } catch(e) { setErr(e.message) }
+        finally { setBusy('') }
+      }
+      const toggle=(key,label)=>h('label',{className:'msd-check-row'},
+        h('input',{type:'checkbox',checked:form[key],disabled:!!busy,onChange:e=>change({[key]:e.target.checked})}),label)
+      const disabled=!!busy || !!dirty
+      return h('div',{className:'msd-overlay',onClick:e=>{if(e.target===e.currentTarget && !busy) onClose()}},
+        h('div',{className:'msd-modal',style:{width:600},role:'dialog','aria-label':'邮件整理','aria-modal':true},
+          h('div',{className:'msd-modal-top'},
+            h('div',{className:'msd-modal-title-block'},
+              h('div',{className:'msd-modal-title'},'按稿号整理邮件'),
+              form && h('div',{className:'msd-modal-journal'},form.account+' · INBOX · 最近 '+form.hours+' 小时 · 仅查邮件头')),
+            h('button',{className:'msd-modal-close',disabled:!!busy,onClick:onClose,'aria-label':'关闭'},'✕')),
+          h('div',{className:'msd-modal-body'},
+            err && h('div',{className:'msd-form-err',role:'alert'},err),
+            !form && !err && '正在读取设置…',
+            form && h(Fragment,null,
+              !saved.ai && saved.warning && h('div',{className:'msd-warnbar'},saved.warning),
+              h('div',{className:'msd-mail-line'},form.autoFile ?
+                '主题唯一匹配已有稿件时，关联邮件并将来信移入同名文件夹，缺少时自动创建。' :
+                '主题唯一匹配已有稿件时，将邮件关联到稿件库，保留邮箱原位置。',
+                '新稿号可手动建稿，多个稿号交由邮件中心确认。'),
+              h('div',{className:'msd-mail-actions'},
+                quickBtn(busy==='preview'?'预览中…':'预览匹配',()=>submit('preview'),{disabled}),
+                quickBtn(busy==='run'?'整理中…':'立即匹配整理',()=>submit('run'),{disabled,className:'msd-btn primary'}),
+                saved.ai && quickBtn('打开 AI 增强整理',onAI,{disabled})),
+              report && h('div',{className:'msd-mail-info',style:{marginTop:12},role:'status'},
+                h('strong',null,report.preview?'预览结果 · 未写入':'整理结果'),
+                h('div',{className:'msd-mail-line'},'扫描 '+report.scanned+' 封 · 匹配 '+report.matched+' · 待确认 '+report.queued+' · 未匹配 '+report.unmatched+' · 已有记录 '+report.duplicates),
+                !report.preview && h('div',{className:'msd-mail-line'},'新增关联 '+report.attached+' · 已归档 '+report.filed+' · 新建文件夹 '+report.created.length),
+                report.errors.length>0 && h('div',{className:'msd-warnbar'},report.errors.join('；')),
+                report.groups.map(g=>h('div',{key:g.id,style:{display:'flex',alignItems:'center',gap:12,marginTop:10}},
+                  h('div',{style:{flex:1,minWidth:0}},
+                    h('strong',null,g.id),' · '+g.count+' 封'+(g.known?'':' · 新稿号'),
+                    h('div',{className:'msd-mail-hint',style:{overflowWrap:'anywhere'}},g.subject)),
+                  !g.known && quickBtn('新建稿件',()=>onNew(g),{disabled})))),
+              h('div',{className:'msd-mail-schedule'},
+                h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between'}},
+                  h('label',{htmlFor:'msd-patterns'},'新稿号通配符'),
+                  quickBtn('恢复 MDPI 默认值',()=>change({patterns:form.defaultPatterns}),{disabled:!!busy})),
+                h('input',{id:'msd-patterns',className:'msd-input',style:{width:'100%',margin:'8px 0'},value:form.patterns,disabled:!!busy,onChange:e=>change({patterns:e.target.value})}),
+                h('div',{className:'msd-mail-hint',style:{marginBottom:14}},'例如 brainsci-####### 可匹配 brainsci-1234567。# 代表一位数字，? 代表一位字母或数字，* 代表任意位字母或数字。多条用逗号分隔，新稿号需含字母和数字。已有稿号始终精确匹配，忽略大小写。'),
+                toggle('daily','每天按稿号整理'),
+                form.daily && h('div',{className:'msd-mail-time-row'},
+                  h('input',{type:'time','aria-label':'每日匹配时间',className:'msd-input',value:form.time,disabled:!!busy,onChange:e=>change({time:e.target.value})}),
+                  h('span',{className:'msd-mail-hint'},'按主机本地时间运行，需保持 DSH 在线')),
+                form.last && h('p',{className:'msd-mail-hint'},form.last.day+' 定时结果 · '+form.last.text),
+                toggle('ai','启用 AI 增强整理'),
+                h('div',{className:'msd-mail-hint'},'开启后可单独启动邮件助手或设置 AI 定时任务。关闭后暂停本稿件库的 AI 定时任务。'),
+                h('div',{className:'msd-mail-actions'},
+                  quickBtn(busy==='settings'?'保存中…':'保存设置',()=>submit('settings'),{disabled:!!busy || !dirty}),
+                  h('span',{className:'msd-mail-hint',role:'status'},dirty?'保存后可预览或整理':notice)))))))
+    }
+
+    function AIOrganizerModal({ onClose }) {
       const [state, setState] = useState(null)
       const [err, setErr] = useState(null)
       const [busy, setBusy] = useState(null)
@@ -822,7 +1029,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         h('div', { className: 'msd-modal', style: { width: 540 }, role: 'dialog', 'aria-modal': true },
           h('div', { className: 'msd-modal-top' },
             h('div', { className: 'msd-modal-title-block' },
-              h('div', { className: 'msd-modal-title' }, '📬 邮件整理'),
+              h('div', { className: 'msd-modal-title' }, 'AI 增强整理'),
               h('div', { className: 'msd-modal-journal' }, '调用邮件助手读取最近邮箱，把审稿相关邮件整理到稿件库')),
             h('button', { className: 'msd-modal-close', onClick: onClose, 'aria-label': '关闭' }, '✕')),
           h('div', { className: 'msd-modal-body' },
@@ -951,7 +1158,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
     }
 
     // ── Detail Modal (all sections stacked + nav for jump-to) ────────────────
-    function DetailModal({ id, today, onClose, statuses, onDeleted }) {
+    function DetailModal({ id, today, onClose, statuses, onDeleted,assist,assistantOpen,refresh }) {
       const [d, setD] = useState(null)
       const [err, setErr] = useState(null)
       const [actionErr, setActionErr] = useState(null)
@@ -977,13 +1184,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         apiGet(`/manuscripts/${encodeURIComponent(id)}`)
           .then(v => { setD(v); setSelStatus(v.status) })
           .catch(e => setErr(e.message))
-      }, [id])
+      }, [id,refresh])
 
       useEffect(() => {
-        const h = e => { if (e.key === 'Escape' && !confirmDelete) requestClose() }
+        const h = e => { if (e.key === 'Escape' && !assistantOpen && !confirmDelete) requestClose() }
         document.addEventListener('keydown', h)
         return () => document.removeEventListener('keydown', h)
-      }, [onClose, confirmDelete,rvEdit,editingMeta,noteText,saving,noteBusy])
+      }, [onClose, assistantOpen,confirmDelete,rvEdit,editingMeta,noteText,saving,noteBusy])
 
       // scroll-spy: highlight the nav item whose section is at/above the top
       useEffect(() => {
@@ -1069,6 +1276,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       }
 
       const closed = d?.editorial?.closed ?? isClosedStatus(d?.status)
+      const reminderDate=d?.reminder_date && nextReminder(d.reminder_start,d.reminder_days,today || localDateStr())
       const canInvite = !closed && !d?.editorial?.waiting && d?.status !== '终审'
       const lastReviewers = d?.rounds?.at(-1)?.reviewers || []
       const isOv = d?.due && d.due < today && !closed
@@ -1094,10 +1302,15 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         return [...list].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
       }
 
+      function openAssistant(options) {
+        if (draft.current || rvEdit || editingMeta || noteText.trim() || saving) {setActionErr('请先保存或取消编辑');return}
+        assist({id,...options})
+      }
       function renderEmail(em, i) {
         return h('div', { key: (em.id || '') + i, className: 'msd-email-row' },
           h('span', { className: `msd-dir ${em.direction === 'outbound' ? 'out' : 'in'}` }, em.direction === 'outbound' ? '↑发' : '↓收'),
           h('span', { className: 'msd-email-subj' }, em.subject || em.id || '(无主题)'),
+          d?.ae && em.direction==='inbound' && allMsEmails.includes(em) && quickBtn('答疑',()=>openAssistant({purpose:'回复作者',question:em.subject || ''})),
           h('span', { className: 'msd-email-meta' }, [em.date, em.folder].filter(Boolean).join('  ')))
       }
 
@@ -1153,9 +1366,15 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                   secHead('📄', '概览'),
                   h('button', { className: 'msd-btn', onClick: () => setEditingMeta(v => !v) }, editingMeta ? '取消' : '✎ 编辑')),
                 editingMeta
-                  ? h(MetaForm, { initial: d, onSave: saveMeta, onCancel: () => setEditingMeta(false) })
+                  ? h(MetaForm, { initial: d, today, onSave: saveMeta, onCancel: () => setEditingMeta(false) })
                   : h(Fragment, null,
                       h('div', { className: 'msd-info-grid' },
+                        h('div',{className:'msd-info-cell'},h('div',{className:'msd-fl'},'创建日期'),
+                          h('div',{className:'msd-fv'},(d.created || '未知')+(d.created_estimated?'（按首轮开始日期推算）':''))),
+                        h('div',{className:'msd-info-cell'},h('div',{className:'msd-fl'},'提醒周期'),
+                          h('div',{className:'msd-fv'},periodLabel(d.reminder_days ?? -1),
+                            reminderDate && (closed?' · 已暂停':reminderDate===today?' · 今日提醒':' · 下次 '+reminderDate)),
+                          d.reminder_start && h('small',null,'起算日期 '+d.reminder_start)),
                         h('div', { className: 'msd-info-cell' }, h('div', { className: 'msd-fl' }, '作者'), h('div', { className: 'msd-fv' }, d.authors || '—')),
                         h('div', { className: 'msd-info-cell' }, h('div', { className: 'msd-fl' }, '类别'), h('div', { className: 'msd-fv' }, d.category || '—')),
                         h('div', { className: 'msd-info-cell' }, h('div', { className: 'msd-fl' }, '期刊'), h('div', { className: 'msd-fv' }, d.journal || '—')),
@@ -1165,6 +1384,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                         h('div', { className: 'msd-fl' }, '标签'),
                         h('div', { className: 'msd-tags-row' }, ...userTags.map(t => h('span', { key: t, className: 'msd-tag' }, t)))))
               ),
+              d.ae && h('section',{className:'msd-sec'},
+                h('strong',null,'作者沟通'),
+                h('div',{className:'msd-actions'},
+                  quickBtn('索取材料',()=>openAssistant({collect:true})),quickBtn('回复作者',()=>openAssistant({purpose:'回复作者'})),
+                  quickBtn('初审清单',()=>openAssistant({page:'初审清单'})),
+                  quickBtn('进度核对',()=>openAssistant({page:'进度核对'})),quickBtn('报告 QC',()=>openAssistant({page:'报告 QC'})),
+                  quickBtn('多轮 Summary',()=>openAssistant({ids:['summary']})))),
               h(EditorialPanel,{key:JSON.stringify([d.status,d.rounds?.length,d.target,d.response,d.decision,d.attachments]),d,draft,statuses:STATUS_OPTIONS,save:saveMeta,busy:saving || !!rvEdit || editingMeta,renderEmail}),
               // ── 审稿人 ──
               h('section', { id: 'msd-sec-reviewers', className: 'msd-sec' },
@@ -1412,11 +1638,29 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         error && h('div',{role:'alert',className:'msd-form-err'},error))
     }
 
-    function WorkList({ view, st, open, switchView, search }) {
+    function dayTasks(st,date) {
+      return date===st.today ? st.tasks || [] : st.dailyTasks?.[date] || []
+    }
+    function taskNotices(task) {
+      if (task.notices) return task.notices.filter(n=>!n.deadline)
+      // Older board responses join the individual notices with a full-width semicolon.
+      return (task.reason || '').split('；').filter(Boolean).map(label => ({
+        label,
+        kind:label.startsWith('周期提醒 · ') ? 'reminder' : label.startsWith('等待') ? 'waiting' : 'action'
+      }))
+    }
+    function WorkList({ view, st, open, switchView, search, assist, date=st.today, selectDate }) {
+      const [taskFilter,setTaskFilter] = useState('all')
       const mail = st.pending || []
       const matches = t => searchText(t).includes(searchText(search))
       const rows = new Map(st.rows.map(m => [m.id,m]))
-      const tasks = (st.tasks || []).filter(t => matchAll(rows.get(t.id),search,[]) || matches(t.reason) || matches(t.deadline) || matches(t.group))
+      const filters = [['all','全部'],['action','需要操作'],['reminder','需要提醒'],['waiting','等待他人']]
+      const tasks = dayTasks(st,date)
+        .map(t => ({...t, notices:taskNotices(t)}))
+        .filter(t => matchAll(rows.get(t.id),search,[]) || matches(t.reason) || matches(t.deadline) || matches(t.group))
+      const tasksFor = kind => kind==='all' ? tasks : tasks.filter(t=>t.notices.some(n=>n.kind===kind))
+      const visibleTasks = tasksFor(taskFilter)
+      const dateLabel = label => date===st.today ? label : label?.replaceAll('今天截止','当日截止')
       const items = mail.filter(m => [m.subject,m.reason,m.manuscript_id].some(matches))
       return h('div',{className:'msd-work'},
         view === '统计分析' ? h(Fragment,null,
@@ -1430,22 +1674,41 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           items.length ? items.map(item => h(MailRow,{key:item.id,item,rows:st.rows})) :
             h('p',null,search ? '没有匹配的邮件' : '暂无待确认邮件。整理邮件后，归属不确定的审稿邮件会列在这里。')) :
         h(Fragment,null,
-          h('h3',null,'今日待办 · '+st.today),
-          mail.length > 0 && h('button',{className:'msd-btn',onClick:()=>switchView('邮件中心')},mail.length+' 封邮件待确认'),
-          !tasks.length && h('p',null,search ? '没有匹配的待办' : '暂无稿件待办'),
-          ...Array.from(new Set(tasks.map(t=>t.group)),group => h('section',{key:group,className:'msd-task-group'},
-            h('h4',null,group),
-            ...tasks.filter(t=>t.group===group).map(t=>{
+          h('h3',{'aria-live':'polite'},'每日待办 · '+date),
+          h('div',{className:'msd-day-strip',role:'group','aria-label':'选择待办日期'},
+            ...['前天','昨天','今天','明天','后天'].map((label,i)=>{
+              const day=addDays(st.today,i-2)
+              const count=dayTasks(st,day).length
+              return h('button',{key:day,type:'button','aria-pressed':day===date,'aria-label':label+' '+day+' '+count+' 篇',
+                onClick:()=>selectDate(day===st.today?'':day)},h('strong',null,label),h('span',null,day.slice(5).replace('-','/')),h('small',null,count+' 篇'))
+            })),
+          date!==st.today && h('p',null,date<st.today?'按当前稿件记录回算，已处理或已结稿的事项可能不再显示。':'按当前稿件进度预计，实际待办会随处理结果更新。'),
+          date===st.today && mail.length > 0 && h('button',{className:'msd-btn',onClick:()=>switchView('邮件中心')},mail.length+' 封邮件待确认'),
+          h('div',{className:'msd-task-filters',role:'group','aria-label':'按事项类型筛选'},
+            ...filters.map(([kind,label])=>h('button',{key:kind,type:'button',className:'msd-task-pill',
+              'data-kind':kind,'aria-pressed':kind===taskFilter,onClick:()=>setTaskFilter(kind)},
+              label,h('span',{className:'msd-task-filter-count'},tasksFor(kind).length)))),
+          !visibleTasks.length && h('p',{role:'status'},search || taskFilter!=='all' ? '没有匹配的待办' : '暂无稿件待办'),
+          h('div',{className:'msd-task-list'},
+            ...visibleTasks.map(t=>{
               const m = rows.get(t.id)
-              return h('button',{key:t.id,className:'msd-task','data-rank':t.priority,onClick:()=>open(t.id)},
+              return h('div',{key:t.id},h('button',{className:'msd-task','data-rank':t.priority,onClick:()=>open(t.id)},
                 h('span',{className:'msd-task-heading'},
                   h('small',{'data-copy':t.id},t.id+'　'+m.status+' · R'+m.round),
                   h('strong',{'data-copy':m.title},m.title || '未命名稿件')),
                 h('span',{className:'msd-task-body'},
-                  h('span',null,t.reason || (m.status==='返修'?'等待作者返修':'请核对稿件进度')),
+                  h('span',{className:'msd-task-notices'},...t.notices.map((n,i)=>h('span',{
+                    key:i,className:'msd-task-pill','data-kind':n.kind
+                  },dateLabel(n.label)))),
                   m.reviewer_count > 0 && h('small',null,'回稿 '+t.reports+'/'+t.target+'　待回稿 '+(t.committed-t.reports)+'　邀请中 '+t.pending)),
-                h('span',{className:'msd-task-end'},t.deadline || '查看详情',t.due && h('small',null,t.due)))
-            })))))
+                h('span',{className:'msd-task-end'},dateLabel(t.deadline) || '查看详情',t.due && h('small',null,t.due))),
+                st.phrases && h('div',{className:'msd-actions'},
+                  quickBtn('索取材料',()=>assist({id:t.id,collect:true})),quickBtn('回复作者',()=>assist({id:t.id,purpose:'回复作者'})),
+                  m.status==='初审' && quickBtn('初审清单',()=>assist({id:t.id,page:'初审清单'})),
+                  date===st.today && m.ae?.events.length>0 && quickBtn('核对通知',()=>assist({id:t.id,page:'进度核对'})),
+                  t.reports>0 && quickBtn('报告 QC',()=>assist({id:t.id,page:'报告 QC'})),
+                  m.status==='终审' && quickBtn('多轮 Summary',()=>assist({id:t.id,ids:['summary']}))))
+            }))))
     }
 
     function HistoryPanel({record,save,busy,renderEmail,options,statuses,editing,setEditing}) {
@@ -1701,6 +1964,313 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         })))
     }
 
+    const purposes=['索取材料','回复作者','内部汇报','其他话术']
+    const quickBtn=(label,fn,props={})=>h('button',{type:'button',className:'msd-btn',onClick:fn,...props},label)
+    const selectBox=(label,value,items,change,props={})=>h('select',{'aria-label':label,className:'msd-input',value,
+      onChange:e=>change(e.target.value),...props},...items.map(item=>{
+        const [v,t]=Array.isArray(item)?item:[item,item]
+        return h('option',{key:v,value:v},t)
+      }))
+    function questionType(text) {
+      const rules=[
+        ['askExtension',/延期|延长|extension|more time|extend/i],['invoice',/发票|invoice|billing/i],
+        ['price',/费用|折扣|减免|apc|discount|waiver|fee/i],['upload',/上传|故障|upload|error|technical/i],
+        ['authorship',/署名|作者顺序|authorship|add.*author/i],['proofChange',/校样|更正|proof|correction/i],
+        ['reference',/引用|citation|reference/i],['gaQuestion',/图文摘要|graphical abstract/i],
+        ['fast',/加急|expedite|urgent publication/i],['status',/进度|进展|status|progress/i],
+        ['appeal',/申诉|appeal/i]
+      ]
+      return rules.find(([,re])=>re.test(text))?.[0] || 'received'
+    }
+    function PhrasePanel({st,d,initial,dirty}) {
+      const labels=st.labels
+      const storageKey='msd.phrases.v1'
+      const [prefs,setPrefs]=useState(()=>{
+        try {return JSON.parse(localStorage.getItem(storageKey) || 'null') || {custom:[],stars:[],recent:[]}}
+        catch {return {custom:[],stars:[],recent:[],broken:true}}
+      })
+      const [notice,tell]=useState('')
+      const [query,search]=useState('')
+      const [question,ask]=useState(initial.question || '')
+      const [editing,edit]=useState(null)
+      const [fields,fill]=useState({})
+      const [rid,choose]=useState(initial.rid || '')
+      const cards=[...prefs.custom,...st.phrases.filter(c=>!prefs.custom.some(x=>x.id===c.id))]
+      const requested=initial.collect?st.checklist.filter(([k])=>d?.precheck[k]==='待索取' && cards.some(c=>c.id===k)).map(([k])=>k):initial.ids
+      const initialId=requested?.[0] || (initial.purpose==='回复作者'?questionType(initial.question || ''):'files')
+      const [id,pick]=useState(initialId)
+      const card=cards.find(c=>c.id===id) || cards[0]
+      const [tab,filter]=useState(initial.purpose || card.purpose)
+      const [bundle,setBundle]=useState(requested?.slice(1) || [])
+      const [checked,checkCard]=useState(!!requested?.length)
+      function toggleMaterial(c) {
+        tell('')
+        if (!checked) {select(c);checkCard(true);return}
+        if (c.id===id) {
+          if (bundle.length) {pick(bundle[0]);setBundle(bundle.slice(1))}
+          else checkCard(false)
+          return
+        }
+        setBundle(bundle.includes(c.id)?bundle.filter(k=>k!==c.id):[...bundle,c.id])
+      }
+      const r=d?.reviewers.find(x=>x.reviewer_id===rid)
+      const internal=card.purpose==='内部汇报'
+      function values(c,r,overrides) {
+        const reviewer=c.group==='审稿人' || c.id==='office'
+        const log=(r?r.reminders:d?.author_log) || []
+        const reminderLog=log.filter(x=>x.kind!=='office' && (!r || r.status==='邀请中' || x.kind!=='invite'))
+        const pretty=date=>date && Number.isFinite(Date.parse(date)) ? new Date(date+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):date
+        return {manuscript_id:d?.manuscript_id,title:d?.title,journal:d?.journal,round:d?String(d.rounds.length+1):'',
+          author_names:d?.authors,report_count:d?String(d.ae.reports):'',reviewer_name:r?.name,recipient:r?.name,review_link:r?.review_link,
+          due_date:pretty(reviewer?r?.due_date:d?.due),ms_link:d?.rules.ms_link,email:r?r.email:d?.rules.author_email,
+          agreed:r?pretty(r.agreed):d?'N/A':'',count:d?String(reminderLog.length):'',last:pretty(reminderLog.at(-1)?.date) || (d?'N/A':''),
+          date:pretty(st.today),summary:d?.summary,qc:d?.qc,signature:prefs.signature,...overrides}
+      }
+      const reviewer=card.group==='审稿人' || card.id==='office'
+      const auto=values(card,r,fields)
+      const selected=[card,...bundle.map(k=>cards.find(c=>c.id===k)).filter(Boolean)]
+      const body=selected.map((x,i)=>(selected.length>1?(i+1)+'. ':'')+x.body).join('\n\n')
+      const subject=selected.length>1?'[{{journal}}] {{manuscript_id}} – Additional information':card.subject
+      const whole='Dear {{recipient}},\n\n'+body+'\n\nKind regards,\n{{signature}}'
+      const [full,expand]=useState(false)
+      const pattern=/\{\{([a-zA-Z][\w]*)\}\}/g
+      const render=(text,vars=auto)=>text.replace(pattern,(match,k)=>Object.hasOwn(vars,k) && vars[k]?.trim()?vars[k].trim():match)
+      const missing=text=>!text.trim() || /\{\{|\}\}/.test(render(text))
+      const keys=[...new Set([...((full?whole:body)+' '+subject).matchAll(pattern)].map(x=>x[1]))]
+      function save(patch) {
+        if (prefs.broken) {tell('本机话术配置读取失败，未覆盖原数据');return false}
+        const next={...prefs,...patch}
+        try {localStorage.setItem(storageKey,JSON.stringify(next));setPrefs(next);return true}
+        catch {tell('无法保存，请检查浏览器存储权限');return false}
+      }
+      function select(c) {
+        pick(c.id);fill({});setBundle([]);checkCard(c.purpose==='索取材料');expand(false);tell('')
+        if (c.group!=='审稿人' && c.id!=='office') choose('')
+      }
+      function changeTab(t) {
+        search('');filter(t)
+        const c=cards.find(x=>x.purpose===t)
+        if (c) {select(c);checkCard(false)}
+      }
+      async function copy(text,c=card,vars=auto) {
+        const output=render(text,vars)
+        if (!output.trim() || /\{\{|\}\}/.test(output)) {tell('请先补全正文中的变量');return}
+        try {await navigator.clipboard.writeText(output)}
+        catch {tell('复制失败，请检查剪贴板权限');return}
+        if (save({recent:[c.id,...prefs.recent.filter(k=>k!==c.id)].slice(0,20)})) tell('已复制到剪贴板')
+      }
+      function quickCopy(c) {
+        if (c.id===id) {checkCard(true);return copy(visible)}
+        const person=c.group==='审稿人' || c.id==='office'?r:null
+        select(c)
+        return copy(c.body,c,values(c,person,{}))
+      }
+      function startEdit(c) {dirty.current=!!c;edit(c);tell('')}
+      function saveEdit() {
+        const c={...editing,name:editing.name.trim(),body:editing.body.trim()}
+        if (!c.name || !c.body || /\{\{|\}\}/.test((c.subject+c.body).replace(pattern,''))) return tell('请填写名称、正文并检查 {{变量名}}')
+        if (!save({custom:[c,...prefs.custom.filter(x=>x.id!==c.id)]})) return
+        startEdit(null);search('');filter(c.purpose);select(c)
+      }
+      const list=query.trim()?cards.filter(c=>[c.name,c.group,c.subject,c.body,c.purpose].join(' ').toLowerCase().includes(query.trim().toLowerCase())):
+        tab==='最近'?prefs.recent.map(k=>cards.find(c=>c.id===k)).filter(Boolean):
+        cards.filter(c=>tab==='全部' || (tab==='收藏'?prefs.stars.includes(c.id):c.purpose===tab))
+      function exportCards() {
+        const data=cards.map(c=>({...c,star:prefs.stars.includes(c.id)})).sort((a,b)=>Number(b.star)-Number(a.star)||purposes.indexOf(a.purpose)-purposes.indexOf(b.purpose))
+        const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
+        const a=document.createElement('a')
+        a.href=url;a.download='AE-cards.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
+      }
+      const material=card.purpose==='索取材料'
+      const visible=full?whole:body
+      const alert=h('div',{role:'status'},notice || (prefs.broken?'本机话术配置读取失败':''))
+      if (editing) return h('div',{className:'ae-scroll'},
+        h('h3',null,'编辑话术'),selectBox('用途',editing.purpose,purposes,v=>edit({...editing,purpose:v})),
+        ...[['name','中文场景'],['subject','英文主题'],['body','英文正文']].map(([k,label])=>h('label',{key:k},label,
+          h(k==='body'?'textarea':'input',{className:'msd-input',rows:8,value:editing[k],onChange:e=>edit({...editing,[k]:e.target.value})}))),
+        h('p',null,'可用 {{manuscript_id}}、{{title}}、{{due_date}}、{{reviewer_name}} 等。自定义变量需手填。只保存通用文字。'),
+        quickBtn('保存话术',saveEdit),quickBtn('取消',()=>startEdit(null)),alert)
+      return h(Fragment,null,
+        h('div',{className:'msd-tabs'},...purposes.concat('收藏','最近','全部').map(t=>quickBtn(t,()=>changeTab(t),{key:t,'aria-pressed':!query && tab===t}))),
+        h('div',{className:'ae-split'},
+          h('div',{className:'ae-catalog'},h('small',null,'点名称复制正文，勾选可合并材料'),
+            h('input',{className:'msd-input',type:'search',autoFocus:true,placeholder:'搜索全部 '+cards.length+' 张话术',value:query,onChange:e=>search(e.target.value)}),
+            h('div',{className:'ae-scroll'},!list.length && h('p',null,'暂无匹配话术'),
+              ...list.map(c=>{
+                const star=prefs.stars.includes(c.id)
+                return h('div',{key:c.id,className:'ae-item','data-selected':c.id===id || bundle.includes(c.id)},
+                  material && c.purpose==='索取材料' && h('input',{type:'checkbox',checked:checked && (c.id===id || bundle.includes(c.id)),
+                    'aria-label':'合并 '+c.name,onChange:()=>toggleMaterial(c)}),
+                  quickBtn(c.name,()=>quickCopy(c),{title:'点击复制正文 · '+c.body}),
+                  quickBtn(star?'★':'☆',()=>save({stars:star?prefs.stars.filter(k=>k!==c.id):[...prefs.stars,c.id]}),{'aria-label':(star?'取消收藏':'收藏')+c.name} ))
+              })),
+            h('div',{className:'msd-actions'},quickBtn('新建话术',()=>startEdit({name:'',body:'',subject:'',purpose:purposes.includes(tab)?tab:purposes[0],group:'自定义',id:crypto.randomUUID()})),
+              quickBtn('导出到扩展',exportCards,{title:'仅导出通用模板和收藏标记，不包含自动填入的稿件信息'}))),
+          h('div',{className:'ae-scroll'},
+            tab==='回复作者' && h('div',{className:'msd-actions'},
+              h('input',{className:'msd-input',placeholder:'输入来信主题或问题关键词，中英文均可',value:question,onChange:e=>ask(e.target.value)}),
+              quickBtn('匹配答复',()=>{search('');select(cards.find(c=>c.id===questionType(question)))},{disabled:!question.trim()})),
+            h('div',{className:'msd-actions'},h('strong',null,card.name),h('small',null,card.group,card.page?' · P'+card.page:''),
+              quickBtn('编辑',()=>startEdit(card))),
+            reviewer && d && selectBox('联系对象',rid,[['',card.id==='office'?'作者':'选择审稿人'],...d.reviewers.map(x=>[x.reviewer_id,x.name || x.email])],v=>{choose(v);fill({});tell('')}),
+            ['extend','extendReview','waive'].includes(id) && h('p',null,'请先核实审批结果，再使用这段答复。'),
+            ['before','early','today','late','invite','enough'].includes(id) && h('p',null,'先核对内部系统是否已发。人工补发时请核对审稿链接及原稿 PDF。'),
+            id==='office' && h('p',null,'次数仅统计本轮已登记提醒，请与内部系统核对。'),
+            id==='summary' && !d?.summary && h('p',null,'请关联有审稿记录的稿件。'),
+            id==='qc' && !d?.qc && h('p',null,'请在「报告 QC」中填写每份已回稿报告的检查结果。'),
+            h('div',{className:'ae-fields'},...keys.filter(k=>!['summary','qc'].includes(k)).map(k=>h('label',{key:k},Object.hasOwn(labels,k)?labels[k]:k,
+              h('input',{className:'msd-input','aria-invalid':!Object.hasOwn(auto,k) || !auto[k]?.trim(),value:Object.hasOwn(auto,k)?auto[k] || '':'',
+                onChange:e=>{fill({...fields,[k]:e.target.value});tell('')}})))),
+            full && quickBtn('记住署名',()=>save({signature:auto.signature}),{disabled:!auto.signature}),
+            subject && h('p',null,render(subject)),h('div',{className:'ae-preview'},render(visible)),
+            h('div',{className:'msd-actions'},
+              quickBtn(full?'复制完整正文':'复制正文',()=>copy(visible),{className:'msd-btn primary',disabled:missing(visible)}),
+              subject && quickBtn('复制主题',()=>copy(subject),{disabled:missing(subject)}),
+              !internal && quickBtn(full?'仅段落':'添加称呼与落款',()=>expand(!full)),
+              missing(visible) && h('small',null,'补全正文变量后可复制'),alert))))
+    }
+
+    function AEForm({title,action,initial,save,fields,dirty,children,rid='',busy,closed}) {
+      const [data,set]=useState(initial)
+      const changed=JSON.stringify(data)!==JSON.stringify(initial)
+      useEffect(()=>set(initial),[JSON.stringify(initial)])
+      const warnings=[]
+      if (action==='qc') {
+        if (+data.total>3) warnings.push('推荐超过 3 篇')
+        if (+data.self>0) warnings.push('核对自引相关性')
+        if (data.anonymous==='N') warnings.push('含身份信息')
+        if ([data.related,data.phd,data.papers].includes('N')) warnings.push('核对资格或报告相关性')
+      }
+      return h('section',null,h('h3',null,title),
+        h('fieldset',{className:'ae-fields',disabled:closed || busy},...fields.map(([key,label,options,link])=>{
+          function update(v) {
+            const next={...data,[key]:v}
+            dirty.current=JSON.stringify(next)!==JSON.stringify(initial)
+            set(next)
+          }
+          return h('label',{key},label,Array.isArray(options)?selectBox(label,data[key],options,update):
+            h('input',{className:'msd-input',type:options || 'text',value:data[key],onChange:e=>update(e.target.value)}),link)
+        })),
+        warnings.length>0 && h('p',null,warnings.join(' · ')),
+        h('div',{className:'msd-actions'},!closed && quickBtn('保存'+title,()=>save({action,rid,data}),{disabled:busy || !changed,className:'msd-btn primary'}),
+          changed && h('small',null,'尚未保存'),children))
+    }
+    function AERecords({d,st,initial,go,save,busy,dirty,closed}) {
+      const p=d.ae
+      const reports=d.reviewers.filter(x=>x.status==='已回稿')
+      const qc=initial.page==='报告 QC'
+      const people=qc?reports:d.reviewers
+      const [rid,setRid]=useState(initial.rid || people[0]?.reviewer_id || '')
+      const r=people.find(x=>x.reviewer_id===rid)
+      const yn=[['','待核对'],['Y','是'],['N','否']]
+      function phrase(id,person) {go({ids:[id],rid:person})}
+      const person=people.length>0 && selectBox('审稿人',rid,people.map((x,i)=>[x.reviewer_id,(qc?'R'+(i+1)+' · ':'')+(x.name || x.email)+' · '+(qc?x.qc?.result || '待检查':x.status)]),v=>{
+        if (!dirty.current || confirm('放弃未保存的修改？')) {dirty.current=false;setRid(v)}
+      })
+      const form=props=>h(AEForm,{dirty,busy,save,closed,...props})
+      if (initial.page==='初审清单') {
+        const materialIds=st.checklist.filter(([k])=>d.precheck[k]==='待索取' && st.phrases.some(c=>c.id===k)).map(([k])=>k)
+        const done=st.checklist.filter(([k])=>['已通过','不适用'].includes(d.precheck[k])).length
+        return h('div',{className:'ae-scroll'},
+          h('div',{className:'msd-actions'},h('strong',null,'已核对 '+done+' / '+st.checklist.length),
+            quickBtn('合并索取已保存的 '+materialIds.length+' 项',()=>go({ids:materialIds}),{disabled:!materialIds.length})),
+          form({title:'初审清单',action:'pre',initial:Object.fromEntries(st.checklist.map(([k])=>[k,d.precheck[k] || '未检查'])),
+            fields:st.checklist.map(([k,t,n])=>[k,t+' · P'+n,st.phrases.some(c=>c.id===k)?st.states:st.states.filter(x=>x!=='待索取'),
+              st.phrases.some(c=>c.id===k)?quickBtn('查看话术',()=>phrase(k)):null])}))
+      }
+      if (qc) return h('div',{className:'ae-scroll'},
+        h('div',{className:'msd-actions'},person,quickBtn('生成 Report QC',()=>phrase('qc'),{disabled:!d.qc}),quickBtn('多轮 Summary',()=>phrase('summary'))),
+        !reports.length && h('p',null,'当前轮次还没有已回稿的报告。'),
+        r && h(Fragment,null,h('p',null,'建议 '+(r.recommendation || '未记录')+(r.recommendation==='录用'?' · Accept 报告需额外复核':'')+'　请检查报告正文是否含审稿人姓名及自引。'),
+          r.review && h('details',null,h('summary',null,'查看报告'),h('p',{className:'ae-preview'},r.review)),
+          form({key:rid,rid,title:'报告 QC',action:'qc',
+            initial:{...Object.fromEntries(Object.keys(st.qcFields).map(k=>[k,''])),checked:'N',result:'待复核',...r.qc},
+            fields:[...Object.entries(st.qcFields).map(([k,t])=>[k,t,['papers','phd','related','anonymous'].includes(k)?yn:k==='country'?'text':'number']),
+              ['checked','额外复核已完成',[['N','否'],['Y','是']]],['result','QC 结果',['待复核','通过','不通过']]]})),
+        reports.length>0 && !d.qc && h('p',null,'所有报告的检查字段填齐后可生成汇报。'))
+      if (initial.page==='规则设置') return h('div',{className:'ae-scroll'},
+        h('p',null,'自动模式适用于 Brain Sciences 或 brainsci- 稿号。零人接受时，手册 P5 要求 12 个有效邀请，P12 要求至少 10 个。'),
+        form({title:'规则设置',action:'rules',initial:d.rules,fields:[
+          ['ae_mode','本稿手册提醒',[['','自动匹配'],['on','启用'],['off','关闭']]],
+          ['zero_target','零人接受时有效邀请数',['12','10']],['ms_link','稿件链接','url'],['author_email','作者联系邮箱','email'],
+          ['revision_type','返修类型',[['','根据决定'],'大修','小修']],
+          ['revision_sent','返修通知时间（本地）','datetime-local'],['revision_started','作者已开始返修',yn]
+        ]}))
+      return h('div',{className:'ae-scroll'},
+        h('h3',null,'外审进度 · 第 '+(d.rounds.length+1)+' 轮'),
+        h('p',null,'同意 '+p.agreed+'/'+p.goal+'（含资格待核 '+p.unverified+'）　有效邀请 '+p.active+'/'+p.required+'　已失效 '+p.inactive+'　已回稿 '+p.reports+'　QC 通过 '+p.valid+'/'+p.target),
+        p.hints.map(msg=>h('p',{key:msg},msg)),
+        h('h3',null,'系统通知核对'),
+        h('p',null,'请先到内部系统查看发送记录。这里只登记已核实的处理结果，不会发信。'),
+        !p.enabled && h('p',null,'本稿暂未启用手册提醒，可在规则设置中启用。'),
+        p.enabled && !p.events.length && h('p',null,'暂无待核对的通知。'),
+        ...(p.enabled?p.events:[]).map(e=>h('div',{className:'msd-line',key:e.rid+e.kind},
+          h('strong',null,e.when+' · '+e.label),
+          h('div',{className:'msd-actions'},
+            e.due && !closed && quickBtn(e.kind==='office'?'已申请办公室协助':'确认今天已发',()=>{
+              if (confirm('确认今天已处理「'+e.label+'」？')) save({action:'record',rid:e.rid,kind:e.kind})
+            },{disabled:busy || dirty.current}),
+            quickBtn(e.kind==='office'?'生成 Office Reminder':'查看补发话术',()=>phrase(e.kind,e.rid))))),
+        h('h3',null,'本轮处理记录'),
+        ...[...d.reviewers.map(x=>[x.name || x.email,x.reminders]),['作者',d.author_log]].flatMap(([name,log])=>(log || []).map((entry,i)=>
+          h('p',{key:name+i},entry.date+' · '+name+' · '+(st.phrases.find(c=>c.id===entry.kind)?.name || entry.kind)))),
+        h('div',{className:'msd-actions'},person,quickBtn('Office Reminder',()=>phrase('office',d.status==='返修'?'':rid)),
+          quickBtn('规则与返修时间',()=>go({page:'规则设置'}))),
+        r && form({key:rid,rid,title:'审稿人信息',action:'contact',initial:{qualified:r.qualified || '',agreed:r.agreed || '',review_link:r.review_link || ''},
+          fields:[['qualified','符合邀请资格',yn],['agreed','实际同意日期','date'],['review_link','专属审稿链接','url']]}))
+    }
+
+    function Assistant({st,start,close}) {
+      const [initial,set]=useState(start)
+      const [id,choose]=useState(start.id || '')
+      const [d,load]=useState(null)
+      const [message,tell]=useState('')
+      const [busy,saving]=useState(false)
+      const ref=useRef(null),dirty=useRef(false)
+      const page=initial.page || '快捷话术'
+      function allow() {
+        if (busy || (dirty.current && !confirm('放弃未保存的修改？'))) return false
+        dirty.current=false;return true
+      }
+      function go(next) {if (allow()) {tell('');set(next)}}
+      function exit() {if (allow()) close()}
+      useEffect(()=>{
+        const dialog=ref.current
+        dialog.showModal()
+        return ()=>dialog.close()
+      },[])
+      useEffect(()=>{
+        let live=true
+        if (id) apiGet('/manuscripts/'+encodeURIComponent(id)).then(data=>{if(live)load(data)}).catch(err=>{if(live)tell(err.message)})
+        return ()=>{live=false}
+      },[id])
+      async function save(ae) {
+        if (busy) return
+        if (ae.action==='record' && dirty.current) return tell('请先保存审稿人信息')
+        saving(true);tell('')
+        try {
+          await apiPost('/update/'+encodeURIComponent(id),{revision:d.revision,ae})
+          dirty.current=false
+          await reload()
+          load(await apiGet('/manuscripts/'+encodeURIComponent(id)))
+          tell('已保存')
+        } catch(e) {tell(e.message+'，请核对后重试')}
+        finally {saving(false)}
+      }
+      const closed=st.closed?.includes(d?.status)
+      return h('dialog',{className:'msd-modal ae-dialog',ref,onCancel:e=>{e.preventDefault();exit()},'aria-label':'作者沟通与审稿助手'},
+        h('div',{className:'msd-modal-top'},h('strong',null,'作者沟通与审稿助手'),
+          selectBox('关联稿件',id,[['','不关联稿件'],...st.rows.map(m=>[m.id,m.id+' · '+m.title])],v=>{
+            if (allow()) {load(null);choose(v);set({});tell('')}
+          },{disabled:busy}),quickBtn('关闭',exit,{disabled:busy})),
+        h('div',{className:'msd-tabs'},...['快捷话术','初审清单','进度核对','报告 QC','规则设置'].map(t=>
+          quickBtn(t,()=>go({page:t}),{key:t,'aria-pressed':page===t,disabled:busy || (!id && t!=='快捷话术')})),
+          d && quickBtn('多轮 Summary',()=>go({ids:['summary']})),
+          h('span',{role:'status'},busy?'保存中…':message || (id && !d?'正在读取稿件…':closed?'已结稿 · 只读':''))),
+        (!id || d) && h(page==='快捷话术'?PhrasePanel:AERecords,{key:JSON.stringify([id,initial]),st,d,initial,go,save,busy,dirty,closed}))
+    }
+
+
     function BoardPage() {
       const st = useSyncExternalStore(store.sub, store.get, store.get)
       const [selectedId, setSelectedId] = useState(null)
@@ -1725,10 +2295,26 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const [newOpen, setNewOpen] = useState(false)
       const [emailOpen, setEmailOpen] = useState(false)
       const [view,setView] = useState('稿件看板')
-      function switchView(v) { setSearch(''); setView(v); reload() }
+      const [taskDate,selectDate]=useState('')
+      const selectedDay=st.dailyTasks?.[taskDate]?taskDate:st.today
+      function switchView(v) { setSearch(''); selectDate(''); setView(v); reload() }
       const noticeTimer = useRef(null)
 
-      useEffect(() => { reload() }, [])
+      useEffect(() => {
+        reload()
+        // Refresh after midnight, including when a suspended tab becomes visible again.
+        let day=localDateStr()
+        function checkDay() {
+          const current=localDateStr()
+          if (current===day) return
+          day=current
+          reload()
+        }
+        const timer=setInterval(checkDay,30000)
+        timer.unref?.()
+        document.addEventListener('visibilitychange',checkDay)
+        return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',checkDay)}
+      }, [])
       useEffect(() => () => { if (noticeTimer.current) clearTimeout(noticeTimer.current) }, [])
       useEffect(() => {
         try {
@@ -1882,7 +2468,19 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         clearTimeout(copyTimer.current)
         copyTimer.current=setTimeout(()=>setCopyMsg(''),1600)
       }
+      const [assistant,assist]=useState(null)
+      const [refresh,updateDetail]=useState(0)
+      useEffect(()=>{
+        const hotkey=e=>{
+          if (e.altKey && e.code==='KeyQ' && !assistant && !selectedId && !newOpen && !statusOpen && !emailOpen && st.phrases) {
+            e.preventDefault();assist({})
+          }
+        }
+        document.addEventListener('keydown',hotkey)
+        return ()=>document.removeEventListener('keydown',hotkey)
+      },[assistant,selectedId,newOpen,statusOpen,emailOpen,st.phrases])
       return h('div', { className: 'msd-root', onContextMenu:copyField },
+        assistant && st.phrases && h(Assistant,{st,start:assistant,close:()=>{assist(null);if(selectedId)updateDetail(n=>n+1)}}),
         copyMsg && h('div',{className:'msd-copy-feedback',role:'status'},copyMsg),
         h('div', { className: 'msd-toolbar' },
           h('div', { className: 'msd-logo' },
@@ -1893,8 +2491,9 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           !st.loading && h('span', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary,gray)' } }, `进行中 ${totalActive} 篇`),
           h('div', { className: 'msd-toolbar-right' },
             view !== '统计分析' && h('input', { className: 'msd-search', type: 'search', placeholder: view==='分析结果'?'搜稿号、姓名、依据…':view === '邮件中心' ? '搜索邮件…' : '搜索稿件…', value: search, onChange: e => setSearch(e.target.value), 'aria-label': '全局搜索' }),
+            st.phrases && quickBtn('快捷话术',()=>assist({}),{title:'作者沟通与审稿助手 · Alt + Q'}),
             h('button', { className: 'msd-btn primary', onClick: () => setNewOpen(true), title: '新建稿件并尝试创建 Thunderbird 文件夹' }, '＋ 新建稿件'),
-            h('button', { className: 'msd-btn', onClick: () => setEmailOpen(true), title: '调用邮件助手读取最近邮件并整理到稿件库，可设置 DSH 定时任务' }, '📬 整理邮件'),
+            h('button', { className: 'msd-btn', onClick: () => setEmailOpen(true), title: '按邮件主题匹配稿号、设置通配符和 AI 增强整理' }, '📬 整理邮件'),
             h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '按稿号核对文件夹。启用自动归档后会补建缺失目录并移动已关联的收件箱邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
             h('button',{className:'msd-btn',onClick:()=>switchView('分析结果'),title:'核对归属后，按稿件启动独立分析'},'分析邮件'),
             h('button', { className: 'msd-btn', onClick: () => setStatusOpen(true), title: '自定义状态阶段' }, '⚙ 状态'),
@@ -1915,12 +2514,12 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('button',{className:'msd-btn',onClick:()=>setSyncResult(null)},'关闭明细')),
 
         // one compact row: tag filters on the left, deadline block on the right
-        h('nav',{className:'msd-tabs'}, ...['今日待办','稿件看板','邮件中心','分析结果','统计分析'].map(v=>{
-          const count = v === '今日待办' ? st.tasks?.length : v === '邮件中心' ? st.pending?.length : 0
+        h('nav',{className:'msd-tabs'}, ...['每日待办','稿件看板','邮件中心','分析结果','统计分析'].map(v=>{
+          const count = v === '每日待办' ? dayTasks(st,selectedDay).length : v === '邮件中心' ? st.pending?.length : 0
           return h('button',{key:v,'aria-pressed':view===v,onClick:()=>switchView(v)},v+(count?' · '+count:''))
         })),
         view==='分析结果' && h(AnalysisView,{open:setSelectedId,search,rows:st.rows}),
-        !st.loading && !st.error && view !== '稿件看板' && view!=='分析结果' && h(WorkList,{view,st,open:setSelectedId,switchView,search}),
+        !st.loading && !st.error && view !== '稿件看板' && view!=='分析结果' && h(WorkList,{view,st,open:setSelectedId,switchView,search,assist,date:selectedDay,selectDate}),
         view === '稿件看板' && h('div', { className: 'msd-topfilters' },
           h('div', { className: 'msd-tag-filter' },
             h('span', { className: 'msd-filter-label' }, '标签/期刊'),
@@ -2024,9 +2623,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               }))
         })),
 
-        emailOpen && h(EmailOrganizerModal, { onClose: () => setEmailOpen(false) }),
+        emailOpen==='ai' ? h(AIOrganizerModal,{onClose:()=>setEmailOpen(true)}) :
+          emailOpen && h(EmailOrganizerModal,{onClose:()=>setEmailOpen(false),onAI:()=>setEmailOpen('ai'),
+            onNew:g=>{setEmailOpen(false);setNewOpen({id:g.id,fromMatch:true})}}),
         selectedId && h(DetailModal, {
-          id: selectedId, today, statuses: st.statuses,
+          id: selectedId, today, statuses: st.statuses,assist,assistantOpen:!!assistant,refresh,
           onClose: () => setSelectedId(null),
           onDeleted: delId => {
             setSelectedId(null)
@@ -2036,10 +2637,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         }),
         statusOpen && h(StatusModal, { onClose: () => setStatusOpen(false), onSaved: reload, rows: st.rows }),
         newOpen && h(NewManuscriptModal, {
-          initialFolder:newOpen===true ? null : newOpen,
+          today,initialFolder:newOpen===true ? null : newOpen,
           statuses: st.statuses,
-          onClose: () => setNewOpen(false),
+          onClose: () => { if(newOpen.fromMatch) setEmailOpen(true); setNewOpen(false) },
           onCreated: r => {
+            if(newOpen.fromMatch) setEmailOpen(true)
             setNewOpen(false)
             let msg = `稿件 ${r.manuscript_id} 已创建`
             let tone = 'ok'

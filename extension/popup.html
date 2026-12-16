@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<title>AE 快捷话术</title>
+<link rel="stylesheet" href="popup.css">
+<header><strong>AE 快捷话术</strong><button id="import">导入话术</button><input id="file" hidden type="file" accept=".json"></header>
+<input id="query" type="search" placeholder="搜索中英文话术" aria-label="搜索全部话术" autofocus>
+<nav aria-label="用途"></nav>
+<div id="list"></div>
+<section>
+  <b id="title">点卡片复制，回到输入框按 Ctrl + V 粘贴</b>
+  <div id="fields"></div>
+  <div id="preview">勾选多项材料，可合并为一段编号清单。</div>
+  <footer><span role="status"></span><button id="copy" disabled>复制正文</button></footer>
+</section>
+<script type="module" src="popup.js"></script>
+</html>

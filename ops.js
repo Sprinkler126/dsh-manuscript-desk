@@ -1,3 +1,4 @@
+import { enabled, plan } from './ae.js'
 import { atomic, locked, optional, digest, conflict } from './storage.js'
 /**
  * Vault operations shared by the agent tools and the HTTP panel routes.
@@ -393,21 +394,49 @@ export async function manuscriptIds(root) {
   return (await readdir(dir)).filter(name=>name.endsWith('.md')).map(name=>name.slice(0,-3))
 }
 
+export function reminderDays(value) {
+  if (!['string','number'].includes(typeof value) || !/^(?:-1|0|[1-9]\d*)$/.test(String(value)) || +value>36500) {
+    throw Object.assign(new Error('提醒周期请输入 -1 到 36500 之间的整数'),{statusCode:400})
+  }
+  return Number(value)
+}
+
+// Anchor the recurrence to the setting date, independent of round changes and unrelated edits.
+export function manuscriptDates(meta, body, today=todayString()) {
+  const recorded=meta.created || body.match(/^- (\d{4}-\d{2}-\d{2}) · 初稿录入。?\s*$/m)?.[1]
+  const first=meta.rounds?.length ? meta.rounds[0].started : meta.started
+  const created=recorded || first || ''
+  const period=reminderDays(meta.reminder_days ?? -1)
+  let next=''
+  if (period>=0) {
+    const start=Date.parse(meta.reminder_start)
+    if (!Number.isFinite(start)) throw new Error('提醒周期缺少有效的起算日期')
+    const step=(period+1)*86400000
+    const n=Math.max(period===0?0:1,Math.ceil((Date.parse(today)-start)/step))
+    next=new Date(start+n*step).toISOString().slice(0,10)
+  }
+  return {created,created_estimated:!!created && !recorded,reminder_days:period,reminder_start:meta.reminder_start || '',reminder_date:next}
+}
+
 export async function listManuscripts(root) {
+  const today=todayString()
+  return (await manuscriptDays(root,[today],today))[today]
+}
+
+// Read each manuscript once, even when the task strip spans several dates.
+export async function manuscriptDays(root,dates,today=todayString()) {
   const { closed } = await loadSettings(root)
-  const results = []
-  const today = todayString()
+  const results=Object.fromEntries(dates.map(date=>[date,[]]))
   for (const id of await manuscriptIds(root)) {
     try {
-      const { meta } = await readManuscript(root, id)
+      const { meta, body } = await readManuscript(root, id)
       if (meta.type === 'manuscript') {
         const reviewers = meta.reviewers
         const paused = closed.includes(meta.status) || ['返修','终审'].includes(meta.status)
-        const overdueReviewers = paused ? 0 : reviewers.filter(r => reviewOverdue(r,today)).length
         const manuscriptEmails = Array.isArray(meta.emails) ? meta.emails.length : 0
         const reviewerEmails = reviewers.reduce((n, r) => n + (Array.isArray(r.emails) ? r.emails.length : 0), 0)
         const asText = v => (v === null || v === undefined ? '' : String(v))
-        results.push({
+        const row={
           id, revision: revision(meta), closed: closed.includes(meta.status),
           round: (meta.rounds || []).length + 1,
           target: Number(meta.target || 2), decision: !!meta.decision,
@@ -421,14 +450,21 @@ export async function listManuscripts(root) {
           category: asText(meta.category),
           tags: Array.isArray(meta.tags) ? meta.tags.map(t => String(t)).filter(Boolean) : [],
           reviewer_count: reviewers.length,
-          reviewer_overdue: overdueReviewers,
           reviewer_summary: reviewers.map(r => ({
             reviewer_id: r.reviewer_id, name: r.name, email:r.email, withdrawn:r.withdrawn, invited_date: r.invited_date, submitted: r.submitted,
             status: r.status,
             due_date: r.due_date,
           })),
           email_count: manuscriptEmails + reviewerEmails,
-        })
+        }
+        for (const date of dates) {
+          const fields=manuscriptDates(meta,body,date)
+          if (date<today && fields.created>date) continue
+          const now=date===today?Date.now():new Date(date+'T23:59:59.999').getTime()
+          results[date].push({...row,...fields,
+            ae:enabled(meta)?plan(meta,date,now):null,
+            reviewer_overdue:paused?0:reviewers.filter(r=>reviewOverdue(r,date)).length})
+        }
       }
     } catch (e) { throw new Error(id + ".md 读取失败：" + e.message) }
   }
@@ -442,8 +478,7 @@ export function normalizeMessageId(v) {
 }
 
 /** Local calendar day (YYYY-MM-DD). Never use UTC here: China is UTC+8. */
-export function todayString() {
-  const d = new Date()
+export function todayString(d = new Date()) {
   const p = n => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }

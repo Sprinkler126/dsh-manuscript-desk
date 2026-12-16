@@ -156,6 +156,10 @@ check('automation initial state',
   autoInitial.status === 200 && autoInitial.payload.value.available === true && autoInitial.payload.value.task === null)
 check('automation initial schedule defaults',
   autoInitial.payload.value.time === '09:00' && autoInitial.payload.value.timeZone === 'Asia/Shanghai')
+const disabled=await call('/manuscript-desk/email-automation','POST',{action:'run'})
+check('AI disabled by default',disabled.status===400 && !scheduleCalls.length)
+const settings={action:'settings',patterns:'*-#######',ai:true,daily:false,time:'09:00'}
+await call('/manuscript-desk/mail-rules','POST',settings)
 const scheduled = await call('/manuscript-desk/email-automation', 'POST', {
   action: 'schedule', enabled: true, time: '09:30', timeZone: 'Asia/Shanghai',
 })
@@ -173,6 +177,11 @@ check('task prompt is account-scoped and marked',
 const run = await call('/manuscript-desk/email-automation', 'POST', { action: 'run' })
 check('manual run starts a new session',
   run.status === 200 && run.payload.value.started === true && run.payload.value.sessionId === 'session-test-mail')
+scheduleTasks.set('other',{id:'other',status:'active',prompt:createCall.req.prompt.replace('\n','abc\n')})
+await call('/manuscript-desk/mail-rules','POST',{...settings,ai:false})
+check('AI toggle leaves another vault alone',scheduleTasks.get('other').status==='active')
+check('disabling AI pauses the managed task',scheduleTasks.get('schedule-test-1').status==='paused')
+await call('/manuscript-desk/mail-rules','POST',settings)
 const paused = await call('/manuscript-desk/email-automation', 'POST', {
   action: 'schedule', enabled: false, time: '09:30', timeZone: 'Asia/Shanghai',
 })

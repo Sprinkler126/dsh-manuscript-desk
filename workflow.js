@@ -1,3 +1,4 @@
+import { enabled, plan } from './ae.js'
 import { randomUUID } from 'node:crypto'
 import { conflict } from './storage.js'
 import { reviewOverdue, todayString, REVIEWER_STATUSES } from './ops.js'
@@ -13,11 +14,11 @@ export function overview(rows, today = todayString()) {
   let invited = 0, accepted = 0, overdue = 0, active = 0
   for (const m of rows) {
     const reviewers = m.reviewer_summary
-    const reasons = []
+    const notices = []
     let priority = Infinity
-    const add = (reason, rank = 1) => {
+    const add = (reason, rank = 1, kind = 'action') => {
       priority = Math.min(priority,rank)
-      if (reason) reasons.push(reason)
+      if (reason) notices.push({ kind, label:reason })
     }
     let reports = 0, committed = 0
     if (m.decided && days(m.started, m.decided) >= 0) durations.push(days(m.started, m.decided))
@@ -30,6 +31,10 @@ export function overview(rows, today = todayString()) {
         if (days(r.invited_date, r.submitted) >= 0) turnaround.push(days(r.invited_date, r.submitted))
       }
       if (m.closed || ['返修','终审'].includes(m.status) || ['已拒绝','已回稿'].includes(r.status)) continue
+      if (m.ae) {
+        if (reviewOverdue(r,today)) overdue++
+        continue
+      }
       const name = r.name || '审稿人'
       if (reviewOverdue(r,today)) {
         overdue++
@@ -41,25 +46,34 @@ export function overview(rows, today = todayString()) {
     Object.assign(m, { reports, committed, pending, refused: reviewers.filter(r => r.status === '已拒绝').length })
     if (m.closed) continue
     active++
+    if (m.reminder_date===today) add('周期提醒 · '+(m.reminder_days===0?'每天':'间隔 '+m.reminder_days+' 天'),1,'reminder')
     const returned = m.status === '返修' && m.returned
     const due = returned ? '' : m.due
     const left = due ? days(today,due) : NaN
     if (left <= 7) add('', left <= 0 ? 0 : 3)
+    if (m.ae) {
+      for (const msg of m.ae.hints) add(msg)
+      for (const e of m.ae.events.filter(e=>e.due)) add((e.kind==='office'?'':'核对系统通知 · ')+e.label,e.urgent?0:1)
+    }
     if (m.status === '返修') {
       if (returned) add('已记录作者回复，请核对返修')
     } else if (m.status === '初审') add('待初审，请核对稿件材料')
     else if (m.status === '终审') add('待终审，请确认编辑决定')
     else if (m.decision) add('已有编辑决定，请核对稿件阶段')
+    else if (m.ae && m.status==='外审') {
+      if (!notices.length) add('等待审稿进展',2,'waiting')
+    }
     else if (reports >= m.target) add('意见已收齐，请准备编辑决定')
     else if (reviewers.length || m.status === '外审') {
       const gap = m.target - committed - pending
       if (gap > 0) add('建议补邀 '+gap+' 人')
-      else if (committed < m.target && !reasons.length) add('等待邀请回复',2)
+      else if (committed < m.target && !notices.length) add('等待邀请回复',2,'waiting')
     }
     if (!Number.isFinite(priority)) continue
     const deadline = !Number.isFinite(left) ? '' : left < 0 ? '已逾期 '+(-left)+' 天'
       : left === 0 ? '今天截止' : '剩余 '+left+' 天'
-    tasks.push({ id:m.id, priority, due, deadline, reason:reasons.join('；'),
+    const reason = notices.map(n=>n.label).join('；')
+    tasks.push({ id:m.id, priority, due, deadline, reason, notices,
       group:['紧急处理','需要我操作','等待他人','即将到期'][priority],
       pending, reports, target:m.target, committed })
   }
@@ -88,7 +102,8 @@ export function editorialState(meta, settings) {
   const need = Math.max(0, target - completed.length - active)
   const closed = settings.closed.includes(meta.status)
   const waiting = meta.status === '返修'
-  const ready = completed.length >= target
+  const ae=enabled(meta) ? plan(meta,todayString()) : null
+  const ready = (ae ? ae.valid : completed.length) >= target
   const split = new Set(completed.map(r => r.recommendation?.trim()).filter(Boolean)).size > 1
   let hint = '等待 '+active+' 位审稿人回稿'
   let choices = ['final','major','minor','reject']
@@ -105,6 +120,7 @@ export function editorialState(meta, settings) {
     choices = ['accept','minor','major','reject','review']
     hint = '核对审稿意见和作者回复，确认最终决定'
   } else if (ready) hint = '意见已收齐，请核对后提交终审'
+  else if (ae && meta.status==='外审') hint=ae.hints.join('；') || '等待合格报告'
   else if (need) hint = pending >= need ? '等待邀请回复，还需 '+need+' 人接受' :
     '建议补邀 '+(need-pending)+' 人，另有 '+pending+' 人待回复'
   if (!closed && !waiting && split) hint += '。推荐意见不一致，可追加独立评审'
@@ -139,6 +155,7 @@ export function transition(meta, flow, settings) {
     check(meta.response?.trim() || meta.attachments?.trim(),'请先登记作者回复或修订稿')
     updateRound(meta,{nextRound:true})
   } else if (['major','minor','accept','reject'].includes(key)) {
+    if (to==='返修') Object.assign(meta,{revision_type:label,revision_started:'',revision_sent:'',author_log:[]})
     meta.decision = label + (reason ? ' · '+reason : '')
     meta.decided = todayString()
   }
@@ -146,6 +163,14 @@ export function transition(meta, flow, settings) {
   meta.due = closes ? '' : due
   return 'R'+round+(archive || key === 'archive'?' → R'+(round+1):'')+' · '+from+' → '+to+' · '+label+
     (reason?' · '+reason:'')+(meta.due?' · 截止 '+meta.due:'')
+}
+
+export function reminderStart(value, today=todayString()) {
+  if (value===undefined) return today
+  check(typeof value==='string','提醒起算日期无效')
+  validateDate(value)
+  check(value>='1000-01-01' && value<='9899-12-31','起算日期超出可用范围')
+  return value
 }
 
 export function validateDate(s) {
@@ -159,7 +184,9 @@ export function updateRound(meta, a) {
     const { reviewers, emails, decision, response, attachments, started, decided, target, due, status } = meta
     check(decision?.trim(), '请先保存本轮编辑决定')
     meta.rounds = [...(meta.rounds || []), { number: String((meta.rounds || []).length+1), started, decided, status,
-      target: target || '2', due, decision, response, attachments, reviewers, emails }]
+      target: target || '2', due, decision, response, attachments, reviewers, emails,
+      author_log:meta.author_log || [],revision_type:meta.revision_type || '',revision_sent:meta.revision_sent || '',revision_started:meta.revision_started || '' }]
+    Object.assign(meta,{author_log:[],revision_type:'',revision_sent:'',revision_started:''})
     Object.assign(meta, { reviewers: [], emails: [], started: today, decided: '', decision: '', response: '', attachments: '', due: '' })
     return '开启第 ' + (meta.rounds.length+1) + ' 轮审稿'
   }
@@ -217,6 +244,9 @@ export function editReviewer(meta, patch, historical = false) {
   }
   const previous = r.status || '新增'
   const oldDue = r.due_date
+  const changedReport=['review','recommendation','status','email'].some(k=>typeof patch[k]==='string' && patch[k].trim()!==(r[k] || ''))
+  if (r.qc && changedReport) Object.assign(r.qc,{result:'待复核',checked:'N'})
+  if (typeof patch.email==='string' && patch.email.trim()!==r.email && r.review_link) r.review_link=''
   for (const k of ['name','email','affiliation','status','invited_date','due_date','recommendation','review','submitted']) {
     if (typeof patch[k] === 'string') r[k] = patch[k].trim()
   }

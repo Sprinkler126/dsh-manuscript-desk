@@ -32,7 +32,7 @@ export function addresses(header) {
   return new Set(raw.match(/[^\s,;<>":()@]+@[^\s,;<>":()@]+/g) || [])
 }
 
-function subjectTokens(subject) {
+export function subjectTokens(subject) {
   return new Set(String(subject || '').toLowerCase().match(/[a-z0-9]+(?:[._-][a-z0-9]+)*/g) || [])
 }
 
@@ -51,8 +51,8 @@ export function subjectConflict(subject,id,ids) {
 
 // IMAP returns newest UIDs, which need not be ordered by the Date header.
 // Split both halves of a truncated search. A single day cannot be split further.
-export async function readFolder(call, account, folder, errors) {
-  const windows = [{}]
+export async function readFolder(call, account, folder, errors, window=null) {
+  const windows = [window || {}]
   const headers = new Map()
   let expected
   for (let i=0; windows.length && i<15; i++) {
@@ -61,6 +61,9 @@ export async function readFolder(call, account, folder, errors) {
     try {
       page = await call('mcp__thunderbird__search_live_email',{account,folder,limit:100,...range})
       if (!Array.isArray(page?.results)) throw new Error('缺少 results 列表')
+      if (window && (page.account!==account || page.folder!==folder ||
+          page.results.some(m=>(m.account_id && m.account_id!==account) || (m.folder && m.folder!==folder))))
+        throw new Error('未核实收件箱账号和目录')
       if ((page.account && page.account!==account) || (page.folder && page.folder!==folder))
         throw new Error('返回的邮箱账号或文件夹不匹配')
     } catch (e) {
@@ -70,8 +73,8 @@ export async function readFolder(call, account, folder, errors) {
     }
     if (!i) expected=page.matched
     for (const warning of page.diagnostics?.warnings || []) errors.push(folder+'：'+warning)
-    for (const mail of page.results) headers.set(mail.uid ?? mail.message_id ?? mail,mail)
-    if (!page.truncated) continue
+    for (const mail of page.results) headers.set(mail.uid ?? mail.reference ?? (window ? mail : mail.message_id ?? mail),mail)
+    if (!page.truncated && !(page.matched>page.results.length)) continue
     const dates = page.results.map(m=>m.date?.slice(0,10)).filter(d=>Number.isFinite(Date.parse(d))).sort()
     let pivot = dates[Math.floor(dates.length/2)]
     if (pivot && range.until && pivot>=range.until) pivot=new Date(Date.parse(range.until)-86400000).toISOString().slice(0,10)
