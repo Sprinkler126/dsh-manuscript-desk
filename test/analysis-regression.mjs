@@ -123,3 +123,78 @@ assert.equal(after.cards.find(c=>c.id===busyId).mid,'<target>')
 assert.match(after.candidates.find(c=>c.id===busyId).error,/1 封暂未分析/)
 console.log('OK  bounded INBOX lookup, demo filtering and partial submission')
 console.log('OK  isolated analysis sessions, verified input, editor decisions, persistent audit log and stale results')
+
+// A short reply requires a past report, an invitation in Sent and a related INBOX thread.
+const manuscript='REV-301'
+await invoke('ms_new',{manuscript_id:manuscript,title:'Thread lookup',status:'外审'})
+const sample=await readManuscript(root,manuscript)
+const contact='reviewer+tag@example.invalid'
+const linked={folder:manuscript,id:'<previous>',subject:'Previous round',direction:'inbound',date:'2026-05-01'}
+sample.meta.rounds=[{number:'1',reviewers:[{email:contact,emails:[linked]}],emails:[]}]
+sample.meta.emails=[{...linked,id:'<anchor>',subject:'Re: '+manuscript,date:'2026-06-01'}]
+await writeManuscript(sample.file,sample.meta,sample.body)
+const hdr=(mid,subject,fields={})=>({message_id:'<'+mid+'>',subject,from:contact,date:'2026-05-31',reference:mid,...fields})
+const inside=hdr('anchor','Re: '+manuscript)
+const invite=hdr('invite','Invitation to review',{to:contact,from:'editor@example.invalid'})
+const reply=hdr('reply','Re: details',{in_reply_to:'<anchor>'})
+const report=hdr('previous','Previous round')
+const historyHeaders=[inside,report]
+const calls=[]
+tools.set('mcp__thunderbird__list_accounts',{execute:async()=>({accounts:[{account_id:'demo',sent_folder:'Sent Items'}]})})
+tools.set('mcp__thunderbird__search_live_email',{execute:async a=>{
+  calls.push(a)
+  const results=a.folder===manuscript?historyHeaders:a.folder==='Sent Items'?[invite]:
+    [inside,reply,reply,hdr('foreign','Re: MS-2026-002'),hdr('unrelated','Vacation'),
+     hdr('other','REV-3010'),hdr('fake','REV-301',{from:'x'+contact}),hdr('inbox-1','REV-301'),
+     hdr('REV-301-ignored','REV-301'),hdr('MS-2026-001A','REV-301'),hdr('exact','Re: [REV-301] Update')]
+  return {account:a.account,folder:a.folder,results,truncated:a.folder==='INBOX'}
+}})
+tools.set('mcp__thunderbird__get_email',{execute:async({reference})=>{
+  const h=[inside,invite,reply,report].find(x=>x.reference===reference)
+  assert.ok(h)
+  return {...h,account:'demo',folder:h===invite?'Sent Items':h===reply?'INBOX':manuscript,
+    body:'Private evidence '+reference+' '.repeat(1800),in_reply_to:h===inside?'<invite>':h.in_reply_to}
+}})
+const {queueMail}=await import('../mail.js')
+await queueMail(root,{message_id:'REV-301-ignored',folder:'INBOX',reason:'unknown'},true)
+await queueMail(root,{message_id:'REV-301-ignored',action:'ignore'})
+await api({id:manuscript,action:'start'})
+assert.ok(tasks.at(-1).prompt.includes('ms_analysis_search'))
+const lookupJob=JSON.parse(tasks.at(-1).prompt.match(/\{"manuscript_id".*?\}/)[0])
+const find=async fields=>JSON.parse((await invoke('ms_analysis_search',{...lookupJob,index:1,...fields})).text)
+await assert.rejects(find({}),/来信序号/)
+await invoke('ms_analysis_input',lookupJob)
+await assert.rejects(find({token:jobs[0].token}))
+await assert.rejects(find({index:2}))
+await assert.rejects(find({read_key:'forged'}))
+const old=(await find({scope:'linked',keyword:'PREVIOUS'})).results
+assert.equal(old.length,1)
+assert.equal(old[0].round,1)
+assert.ok(!old[0].body && !old[0].reference)
+const sent=(await find({scope:'sent',contact:contact.toUpperCase()})).results
+assert.equal(calls.at(-1).folder,'Sent Items')
+assert.equal(calls.at(-1).recipient,contact)
+assert.equal(sent[0].mid,'<invite>')
+const inbox=await find({scope:'inbox',contact})
+assert.equal(calls.at(-1).sender,contact)
+assert.ok(inbox.truncated)
+assert.deepEqual(inbox.results.map(x=>x.mid).sort(),['<exact>','<inbox-1>','<reply>'])
+const prior=await find({read_key:old[0].read_key})
+assert.equal(prior.body.length,1600)
+assert.equal(prior.truncated,true)
+assert.ok((await find({read_key:sent[0].read_key})).body.includes('invite'))
+await find({read_key:inbox.results.find(x=>x.mid==='<reply>').read_key})
+await assert.rejects(find({read_key:old[0].read_key}),/3 次/)
+await assert.rejects(find({contact:'unknown@example.invalid',scope:'sent'}),/邮箱/)
+await find({scope:'inbox'})
+assert.equal(calls.at(-1).subject,manuscript)
+await find({scope:'linked'})
+await assert.rejects(find({}),/6 次/)
+await invoke('ms_analysis_submit',{...lookupJob,results:[{index:1,action:'Note',basis:'Earlier invitation',next:'Check reply'}]})
+await assert.rejects(find({}))
+const savedCards=(await api()).cards.filter(x=>x.id===manuscript)
+assert.equal(savedCards.length,1)
+assert.equal(savedCards[0].sources.length,3)
+assert.ok(!JSON.stringify(savedCards).includes('Private evidence'))
+assert.equal((await readManuscript(root,manuscript)).meta.emails.length,1)
+console.log('OK  scoped correspondence lookup, Sent/INBOX, verified threads, limits and source history')

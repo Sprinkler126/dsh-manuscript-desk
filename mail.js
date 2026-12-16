@@ -11,8 +11,11 @@ function hasMail(meta, id) {
 }
 
 const queueFile = root => join(root, 'mail-review.json')
+export async function mailDecisions(root) {
+  return JSON.parse(await optional(queueFile(root), '[]'))
+}
 export async function pending(root) {
-  return JSON.parse(await optional(queueFile(root), '[]')).filter(x => !x.result)
+  return (await mailDecisions(root)).filter(x => !x.result)
 }
 // All mail writers share the queue lock. Network reads happen outside it.
 async function withMail(root, work) {
@@ -27,7 +30,7 @@ async function withMail(root, work) {
   })
 }
 
-async function ownersOf(root, wanted) {
+export async function ownersOf(root, wanted) {
   const owners = new Map()
   for (const id of await manuscriptIds(root)) {
     const {meta} = await readManuscript(root,id)

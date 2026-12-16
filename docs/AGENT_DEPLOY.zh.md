@@ -4,12 +4,12 @@
 
 在 DSH `0.2.2-rc.5`（Windows Desktop）上验证过；界面标签以中文 DSH 为准，括号内给英文。
 
-## 1.18 安装与升级要点
+## 1.19 安装与升级要点
 
 1. 先暂停旧设备的整理任务，备份整个稿件库。迁移 Manuscripts/、settings.json、mail-review.json、mail-analysis/ 和需要的报告，保留原稿号、大小写和文件编码。不要迁移 email-automation.json、凭据和临时锁文件。
 2. 按下文安装，或在现有安装目录更新代码后重载 DSH。确认 package.json 版本、editor-tools.js、analysis.js 和管理工具均可用。不要同时启用本地版和公开版。
 3. 在无邮箱权限的临时目录运行 npm test。确认 test/editor-regression.mjs 和 test/analysis-regression.mjs 均通过。用 ms_get 查询一个明确允许的样例，核对 revision、round、actions 和 reviewer_id。按[编辑手册](EDITOR_GUIDE.md)先做一次预览，确认 applied=false 且原稿不变。
-4. 只需编辑和 AI 状态修改时无需接邮箱。同步、自动归档、分析的配置分别见 [Thunderbird 手册](THUNDERBIRD.md)。分析需在宿主工具名单加 get_email，标准会话可见 ms_analysis_input、ms_analysis_submit。先用只读测试账号验证，再根据需求启用自动归档。
+4. 只需编辑和 AI 状态修改时无需接邮箱。同步、自动归档、分析的配置分别见 [Thunderbird 手册](THUNDERBIRD.md)。分析需在宿主工具名单加 get_email，保留 list_accounts 以发现已发送目录。标准会话可见 ms_analysis_input、ms_analysis_search、ms_analysis_submit。使用旧版工具白名单的设备需补上 ms_analysis_search，重载后新建分析会话。先用只读测试账号验证，再根据需求启用自动归档。
 5. 已有定时任务请重新保存设置，更新英文邮件识别规则。核对新设备任务时间、时区和下次运行时间。旧版脚本不能再只传 status，必须使用新版校验字段并检查 applied。
 
 ## 验收清单

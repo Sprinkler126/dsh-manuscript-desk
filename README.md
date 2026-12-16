@@ -6,7 +6,7 @@
 
 **Deploying with an AI agent?** Follow the step-by-step [Agent deployment playbook](docs/AGENT_DEPLOY.md) (also available in [中文](docs/AGENT_DEPLOY.zh.md)); it covers installation, `mail_assistant`/Thunderbird setup, DSH Automation scheduling and verification.
 
-## Version 1.18
+## Version 1.19
 
 [Editor and AI operations guide](docs/EDITOR_GUIDE.md) · [Deployment and upgrade](docs/AGENT_DEPLOY.md)
 
@@ -116,6 +116,8 @@ The schedule service is part of the standard DSH web composition (`@deepseek-ai/
 ## Mail analysis and decisions
 
 After organizing mail and syncing manual corrections, open 分析邮件. Enable DSH schedule and add get_email to the host Thunderbird tool allowlist alongside search_live_email. Each new session receives one manuscript's history and up to five previously unanalyzed inbound emails from its current round. Up to 2,400 characters per message go to the configured model. Attachments are excluded.
+
+For an incomplete reply the session may call ms_analysis_search to look up linked correspondence across rounds, INBOX or the configured Sent folder. Keep list_accounts available for Sent discovery. Each analysis can request six header searches and three additional body excerpts (up to 1,600 characters each). A shared address alone never establishes ownership. Cards list the additional messages read.
 
 Review suggestions in 分析结果. Accept to apply the displayed change or reject to leave the manuscript untouched. Both actions persist in the vault's mail-analysis/ directory. Migrate this directory with the vault. Search by date of generation or decision, title, manuscript ID, sender, or evidence. Right-click a title, ID, author, or address to copy it.
 

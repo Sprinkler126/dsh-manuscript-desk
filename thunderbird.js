@@ -29,11 +29,18 @@ export function addresses(header) {
   return new Set(raw.match(/[^\s,;<>":()@]+@[^\s,;<>":()@]+/g) || [])
 }
 
+function subjectTokens(subject) {
+  return new Set(String(subject || '').toLowerCase().match(/[a-z0-9]+(?:[._-][a-z0-9]+)*/g) || [])
+}
+
+export function subjectHasId(subject,id) {
+  return subjectTokens(subject).has(id.toLowerCase())
+}
+
 // Refuse conflicting IDs and prefix-only matches (e.g. J-10 vs J-100 or J-10.R1).
 export function subjectConflict(subject,id,ids) {
-  const text=String(subject || '').toLowerCase()
   const wanted=id.toLowerCase()
-  const tokens=new Set(text.match(/[a-z0-9]+(?:[._-][a-z0-9]+)*/g) || [])
+  const tokens=subjectTokens(subject)
   if (ids.some(other=>other!==id && /\d/.test(other) && tokens.has(other.toLowerCase()))) return true
   if (!/\d/.test(wanted) || tokens.has(wanted)) return false
   return [...tokens].some(t=>t.startsWith(wanted))

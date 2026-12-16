@@ -4,11 +4,11 @@ This guide is for an AI agent (or a human administrator) asked to install **dsh-
 
 Validated against DSH `0.2.2-rc.5` (Windows Desktop). UI labels below use the Chinese DSH labels where known; English labels are given in parentheses.
 
-## Upgrade to 1.18
+## Upgrade to 1.19
 
 Pause the old schedule and back up the vault. Keep Manuscripts/, settings.json, mail-review.json and mail-analysis/. Do not migrate automation task IDs, credentials or lock files. Reload one copy of the plugin. Run npm test in the checkout, then verify that ms_get returns revision, round, actions and reviewer IDs. Follow the [editor guide](EDITOR_GUIDE.md) for a preview without writing. Legacy status-only calls need updating.
 
-Basic status tools require no mailbox. For analysis expose get_email and search_live_email in the host MCP and ms_analysis_input and ms_analysis_submit in standard sessions. Re-save existing schedules to refresh English classification rules. Keep the assistant read-only.
+Basic status tools require no mailbox. For analysis expose get_email, search_live_email and list_accounts in the host MCP. Allow ms_analysis_input, ms_analysis_search and ms_analysis_submit in new standard sessions. Re-save existing schedules to refresh English classification rules. Keep the assistant read-only.
 
 ## Outcome checklist
 

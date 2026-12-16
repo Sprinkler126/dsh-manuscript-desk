@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.19.0
+
+- Add ms_analysis_search for limited, read-only correspondence lookup in active manuscript sessions.
+- List supplemental messages read on each result card and include their metadata in history search.
+
 ## 1.18.1
 
 - Locate messages for analysis by filtered searches and exact Message-ID, independently of folder synchronization.

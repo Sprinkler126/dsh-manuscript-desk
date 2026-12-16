@@ -138,6 +138,9 @@ body[data-ds-dark-theme] .msd-modal :is(.msd-rv-status[data-s="邀请中"],.msd-
 .msd-analysis-change{font-size:15px;margin:12px 0;padding:10px 12px;background:#4985cf12;border-radius:6px}
 .msd-analysis-change strong{margin-right:12px}
 .msd-analysis-reason{display:grid;grid-template-columns:4em minmax(0,1fr);gap:6px}
+.msd-analysis-sources{font-size:12px;margin-top:10px}
+.msd-analysis-sources summary{cursor:pointer;font-weight:600}
+.msd-analysis-sources>div{display:grid;gap:3px;margin-top:6px;padding:8px 12px;border-left:2px solid #4985cf80;background:#4985cf0b}
 .msd-analysis-foot{border-top:1px solid #8883;margin-top:12px;padding-top:12px}
 .msd-analysis-foot details{margin-right:auto;font-size:12px;cursor:pointer}
 .msd-copy-feedback{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);padding:8px 16px;background:#26354a;color:white;border-radius:8px;z-index:2147483647;pointer-events:none}
@@ -1638,7 +1641,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const list=data.candidates.filter(c=>matches(c.id,c.title))
       const pending=list.filter(c=>!c.running)
       const cards=data.cards.filter(c=>(!date || c.day===date || c.handledDay===date) &&
-        matches(c.id,c.title,c.label,c.from,c.subject,c.basis,c.next,c.before,c.after,c.applied,c.mid))
+        matches(c.id,c.title,c.label,c.from,c.subject,c.basis,c.next,c.before,c.after,c.applied,c.mid,...(c.sources || []).flatMap(s=>[s.contact,s.subject,s.mid])))
       const shown=cards.filter(c=>status==='全部'||status===c.state).sort((a,b)=>Number(b.state==='待确认')-Number(a.state==='待确认'))
       const stamp=n=>new Date(n).toLocaleString('zh-CN',{hour12:false})
       const button=(label,fn,primary=false)=>h('button',{className:'msd-btn'+(primary?' primary':''),disabled:busy,onClick:fn},label)
@@ -1648,7 +1651,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('h2',null,'邮件分析'),
           button('刷新结果',()=>{setErr('');load()}),
           pending.length>1 && button('分析新邮件 · '+pending.length+' 篇',()=>start(pending),true)),
-        h('p',{className:'msd-muted'},'先核对邮件归属。每篇稿件独立分析，每次最多 5 封。稿件摘要和邮件正文片段会发送给当前模型，不读取附件。'),
+        h('p',{className:'msd-muted'},'先核对邮件归属。每篇稿件独立分析，每次最多 5 封。必要时可只读补查同稿往来。摘要和正文片段会发送给当前模型，不读取附件。'),
         err && h('div',{className:'msd-errbar',role:'alert'},err),
         !ready && !err && h('p',null,'正在读取分析记录…'),
         list.length>0 && h('div',{className:'msd-analysis-queue'},...list.map(c=>h('div',{key:c.id,className:'msd-analysis-line'},
@@ -1680,6 +1683,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             h('div',{className:'msd-muted',style:{marginTop:12}},
               h('span',{'data-copy':c.subject},c.subject || '(无主题)'),' · ',h('span',{'data-copy':c.from?.match(/<([^>]+)>/)?.[1] || c.from},c.from),
               ' · ',c.date,c.truncated?' · 正文已截断':'',c.attachments?' · 未读附件 '+c.attachments+' 件':''),
+            c.sources?.length>0 && h('details',{className:'msd-analysis-sources'},
+              h('summary',null,'AI 补查的往来邮件 · '+c.sources.length+' 封'),
+              ...c.sources.map(s=>h('div',{key:s.mid+'@'+s.folder},
+                h('span',{className:'msd-muted'},[s.date,s.direction==='outbound'?'发出':'收到',s.round?'R'+s.round:'',s.match].filter(Boolean).join(' · ')),
+                h('strong',{'data-copy':s.subject},s.subject || '(无主题)'),
+                h('span',{'data-copy':s.contact},s.contact),
+                h('small',{'data-copy':s.mid},s.folder+' · '+s.mid)))),
             h('div',{className:'msd-analysis-line msd-analysis-foot'},
               h('details',null,h('summary',null,'邮件标识'),h('span',{'data-copy':c.mid},c.folder+' · '+c.mid)),
               c.handled ? h('span',null,stamp(c.handled)+' · '+(c.applied || '稿件未改动')) :

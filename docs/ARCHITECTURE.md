@@ -13,6 +13,7 @@
 | ops.js、storage.js | Markdown 读写、配置、版本检查、文件锁与原子替换 |
 | thunderbird.js | 通过宿主 MCP 查 IMAP 文件夹、分段读取邮件头、识别方向 |
 | mail.js | 按稿件批量导入、同一稿件库内的 Message-ID 归属、待确认队列、关联与解除 |
+| analysis-search.js | 核对本稿关联、账号、回复链及往来邮箱，筛选可补查的邮件头 |
 | analysis.js | 单稿会话、来信匹配、变更校验和按稿号保存的处理记录 |
 | mail-task.js | 定时任务标记、时间、委派 mail_assistant 的会话提示词 |
 | examples/、docs/、test/ | 脱敏示例、部署与运维说明、隔离测试 |
@@ -35,6 +36,7 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 
 分析邮件 → POST /analysis → 每稿独立的一次性 schedule 任务
          → ms_analysis_input → 宿主 MCP 查找邮件、读取正文片段
+         → 按需 ms_analysis_search → 先查询邮件头，再按 read_key 读取补充正文
          → ms_analysis_submit → mail-analysis/ 下的稿件分析记录
 接受或拒绝 → POST /analysis → 保存处理结果，只有接受才写稿件
 
