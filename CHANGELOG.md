@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.0
+
+- Reconcile missing folders and linked INBOX messages during flat-mode sync with automatic filing enabled.
+- Offer manual manuscript creation for unmatched folders and preserve reviewer assignments when mail moves.
+
 ## 1.19.0
 
 - Add ms_analysis_search for limited, read-only correspondence lookup in active manuscript sessions.

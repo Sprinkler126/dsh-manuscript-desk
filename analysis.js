@@ -6,7 +6,7 @@ import { atomic, digest, locked, optional, conflict } from './storage.js'
 import { readManuscript, writeManuscript, revision, manuscriptIds, todayString, loadSettings,
   appendProgressLine, normalizeMessageId } from './ops.js'
 import { check, editReviewer, recommendations, editorialState, transition } from './workflow.js'
-import { addresses, subjectConflict } from './thunderbird.js'
+import { addresses, subjectConflict, locateMail } from './thunderbird.js'
 
 const dir = root => join(root,'mail-analysis')
 const pathFor = (root,id) => join(dir(root),digest(id)+'.json')
@@ -100,32 +100,6 @@ function history(meta,body) {
     decision:meta.decision,response:short(meta.response),recentProgress:body.slice(-1000),
     reviewers:meta.reviewers.map(r=>({...brief(r),email:r.email})),
     previous:(meta.rounds||[]).map(r=>({decision:short(r.decision),response:short(r.response),reviewers:(r.reviewers||[]).map(brief)}))}
-}
-
-// Analysis already knows the target IDs. A folder-wide sync is unnecessary here.
-async function locateMail(call,account,id,m,cache) {
-  check(m.folder,'缺少邮件文件夹，请先同步')
-  const subject=m.subject || ''
-  const key=subject.toLowerCase().includes(id.toLowerCase()) ? id : subject.slice(0,100)
-  const date=/^\d{4}-\d{2}-\d{2}$/.test(m.date) ? {since:m.date,until:m.date} : null
-  const filters=[]
-  if (key) filters.push({subject:key})
-  if (date) filters.push(date)
-  if (key && date) filters.push({...date,subject:subject.slice(0,100)})
-  check(filters.length,'缺少可用于定位的邮件主题和日期，请同步邮件')
-  for (const filter of filters) {
-    const params={account,folder:m.folder,limit:100,...filter}
-    const cacheKey=JSON.stringify(params)
-    if (!cache.has(cacheKey)) {
-      const page=await call('mcp__thunderbird__search_live_email',params)
-      check(page?.account===account && page.folder===m.folder && Array.isArray(page.results),'邮箱搜索返回的账号或目录不匹配')
-      cache.set(cacheKey,page.results)
-    }
-    const hits=cache.get(cacheKey).filter(h=>normalizeMessageId(h.message_id)===m.mid)
-    check(hits.length<=1,'同一目录存在重复 Message-ID，请核对：'+subject)
-    if (hits[0]?.reference) return hits[0]
-  }
-  throw new Error('找不到对应 Message-ID，请核对归属后同步：'+subject)
 }
 
 async function readVerified(call,account,id,ids,m,hit,limit) {

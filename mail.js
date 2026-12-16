@@ -1,9 +1,9 @@
 import { join } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { atomic, locked, optional, conflict } from './storage.js'
-import { loadSettings, manuscriptIds, todayString, readManuscript, writeManuscript, appendProgressLine, normalizeMessageId } from './ops.js'
+import { revision, loadSettings, manuscriptIds, todayString, readManuscript, writeManuscript, appendProgressLine, normalizeMessageId } from './ops.js'
 import { check, editorialState, editReviewer } from './workflow.js'
-import { flatFolderAllowed, addresses, subjectConflict } from './thunderbird.js'
+import { flatFolderAllowed, addresses, subjectConflict, ensureFolder, moveInbox, locateMail, syncThunderbird } from './thunderbird.js'
 
 function hasMail(meta, id) {
   return [...(meta.rounds || []), meta].some(round =>
@@ -146,18 +146,9 @@ export async function fileInboxMail(options,a,call) {
   const taken = await withMail(root,async items=>items.some(i=>i.id===mid) ||
     (await ownersOf(root,new Set([mid]))).has(mid))
   if (taken) return '已有归属或人工处理记录，未移动'
-  const folder = await call('mcp__thunderbird__create_folder',{account,name:id})
-  check(folder?.folder===id && typeof folder.created==='boolean','未确认目标目录')
-  const move = await call('mcp__thunderbird__organize_emails',{
-    references:[source.reference],action:'move',destination:id,dry_run:false,
-  })
-  const receipt = move?.results?.[0]
-  check(move?.complete && receipt?.status==='completed' && receipt.reference===source.reference &&
-    receipt.account_id===account && receipt.destination===id && receipt.source==='INBOX',
-    '移动未确认，请核对邮箱后同步：'+(receipt?.detail || mid))
+  await ensureFolder(call,account,id)
+  const saved=await moveInbox(call,account,source,id)
   try {
-    const saved = await search(id)
-    check(saved.unread===source.unread,'已读状态与移动前不一致')
     const result = await syncFolders(root,folderPrefix,[{folder:id,manuscript_id:id,emails:[saved]}])
     check(!result.errors.length && result.attached===1,result.errors.join('；') || '本地关联待核对')
     return '已移动并关联至 '+id+'，保留'+(saved.unread?'未读':'已读')+'状态'
@@ -219,7 +210,7 @@ export async function syncFolders(root,prefix,folders,dryRun=false,reconcile=fal
             if (canCorrect && existing.size===1 && incoming.get(mid).size===1 && !decision && batches.has(oldId)) {
               const old = await readManuscript(root,oldId)
               const groups = [old.meta,...old.meta.reviewers]
-              if (groups.some(g=>g.emails.some(m=>normalizeMessageId(m.id)===mid && scanned.has(m.folder))))
+              if (groups.some(g=>g.emails.some(m=>normalizeMessageId(m.id)===mid && (scanned.has(m.folder) || m.folder==='INBOX'))))
                 previous = oldId
             }
             if (!previous) {
@@ -244,7 +235,13 @@ export async function syncFolders(root,prefix,folders,dryRun=false,reconcile=fal
           const reviewer = matches.length===1 ? matches[0] : null
           if (prior) {
             // Keep human assignments; enrich a previous automatic INBOX link only.
-            if (decision || prior.group!==meta) { dup++; continue }
+            if (decision || prior.group!==meta) {
+              if (prior.mail.folder==='INBOX' && targets.size===1) {
+                prior.mail.folder=folder
+                updated++
+              } else dup++
+              continue
+            }
             if (!reviewer) {
               if (prior.mail.folder === folder) { dup++; continue }
               prior.mail.folder = folder
@@ -297,4 +294,104 @@ export async function syncFolders(root,prefix,folders,dryRun=false,reconcile=fal
     }
     return result
   })
+}
+
+export function folderId(folder,prefix) {
+  return folder.startsWith(prefix+'.') || folder.startsWith(prefix+'/') ? folder.slice(prefix.length+1) : folder
+}
+
+async function fileLinkedInbox(root,call,account,ids,targets,entries,report) {
+  const seen=new Set(entries.flatMap(e=>e.emails.map(m=>normalizeMessageId(m.message_id))))
+  const candidates=new Map()
+  for (const [id,target] of targets) {
+    const {meta}=await readManuscript(root,id)
+    if (meta.manuscript_id!==id) {
+      report.errors.push(id+' 稿号与文件名不一致，跳过归档')
+      continue
+    }
+    for (const group of [meta,...meta.reviewers]) for (const m of group.emails) {
+      const mid=normalizeMessageId(m.id)
+      if (!mid || seen.has(mid) || m.folder!=='INBOX' || m.direction==='outbound' || /@example\.invalid>?$/i.test(mid)) continue
+      candidates.set(mid,{id,target,m,version:revision(meta)})
+    }
+  }
+  if (!candidates.size) return
+  const owners=await ownersOf(root,candidates)
+  const decisions=new Map((await mailDecisions(root)).map(d=>[d.id,d]))
+  const cache=new Map()
+  for (const [mid,{id,target,m,version}] of candidates) {
+    const decision=decisions.get(mid)
+    if (decision && (!decision.result || decision.result==='ignore' || decision.manuscript_id!==id)) continue
+    try {
+      check(owners.get(mid)?.size===1 && owners.get(mid).has(id),'关联不唯一')
+      const source=await locateMail(call,account,id,{...m,mid},cache,true)
+      check(decision || !subjectConflict(source.subject,id,ids),'主题与稿号冲突')
+      check(revision((await readManuscript(root,id)).meta)===version,'稿件已修改，请重新同步')
+      const saved=await moveInbox(call,account,source,target.folder)
+      target.emails.push({...saved,direction:m.direction})
+      report.filed++
+    } catch(e) {
+      report.errors.push(id+' 收件箱归档：'+e.message)
+    }
+  }
+}
+
+const syncing=new Set()
+export async function syncMailbox(options,call,account,prefix) {
+  const {root,flatFolders,autoFile}=options
+  check(!syncing.has(root),'邮件同步正在进行中')
+  syncing.add(root)
+  try {
+    const ids=flatFolders ? (await manuscriptIds(root)).filter(id=>flatFolderAllowed(id,prefix)) : []
+    return await syncThunderbird(call,account,prefix,flatFolders ? new Set(ids) : null,async(entries,complete,available,verified)=>{
+      if (!flatFolders || account!==options.account || prefix!==options.folderPrefix)
+        return syncFolders(root,prefix,entries)
+      const report={created:[],missing:[],filed:0,orphans:[],errors:[]}
+      const known=new Set(ids.map(id=>id.toLowerCase()))
+      const names=new Map()
+      for (const folder of available) {
+        const id=folderId(folder,prefix)
+        if (!flatFolderAllowed(id,prefix) || !id || /[\\:*?"<>|]/.test(id)) continue
+        const key=id.toLowerCase()
+        if (!names.has(key)) names.set(key,[])
+        names.get(key).push(folder)
+        if (id!==prefix && !known.has(key) && (folder!==id || /^(?=.*\d)[a-z0-9]+(?:[-_.][a-z0-9]+)+$/i.test(id)))
+          report.orphans.push({folder,id})
+      }
+      const full=complete && entries.every(e=>e.emails.every(m=>normalizeMessageId(m.message_id)))
+      const writable=autoFile && full && verified===account && available.some(f=>/^inbox$/i.test(f))
+      if (autoFile && !writable) report.errors.push('账号、收件箱或扫描结果未完整核实，已跳过邮箱写入')
+      const targets=new Map()
+      let ambiguous=false
+      for (const id of ids) {
+        const matches=names.get(id.toLowerCase()) || []
+        if (matches.length) {
+          const entry=entries.find(e=>e.folder===matches[0])
+          if (matches.length>1 || folderId(matches[0],prefix)!==id) {
+            ambiguous=true
+            report.errors.push(id+' 存在多个目录或大小写不一致，请核对')
+          } else if (entry) targets.set(id,entry)
+          continue
+        }
+        if (!writable) { report.missing.push(id); continue }
+        try {
+          check((await readManuscript(root,id)).meta.manuscript_id===id,'稿号与文件名不一致')
+          const result=await ensureFolder(call,account,id)
+          check(result.created,'目录已存在但未列出，请刷新后重新同步')
+          report.created.push(id)
+          if (result.subscribed===false) report.errors.push(id+' 已创建，请手动订阅')
+          const entry={folder:id,manuscript_id:id,emails:[]}
+          entries.push(entry)
+          targets.set(id,entry)
+        } catch(e) {
+          report.missing.push(id)
+          report.errors.push(id+' 补建失败：'+e.message)
+        }
+      }
+      if (writable && !ambiguous) await fileLinkedInbox(root,call,account,ids,targets,entries,report)
+      const local=entries.filter(e=>ids.includes(folderId(e.folder,prefix)))
+      const result=await syncFolders(root,prefix,local,false,full && !ambiguous)
+      return {...result,...report,errors:[...report.errors,...result.errors]}
+    })
+  } finally { syncing.delete(root) }
 }

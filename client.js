@@ -689,10 +689,10 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('button', { className: 'msd-btn primary', onClick: submit }, '保存')))
     }
 
-    function NewManuscriptModal({ statuses, onClose, onCreated }) {
+    function NewManuscriptModal({ initialFolder, statuses, onClose, onCreated }) {
       const list = Array.isArray(statuses) && statuses.length ? statuses : ['初审', '外审', '返修', '终审', '录用', '退稿']
       const [f, setF] = useState({
-        manuscript_id: '', title: '', authors: '', journal: '', category: '', due: '', status: list[0], tags: '',
+        manuscript_id: initialFolder?.id || '', title: '', authors: '', journal: '', category: '', due: '', status: list[0], tags: '',
       })
       const [err, setErr] = useState(null)
       const [busy, setBusy] = useState(false)
@@ -704,13 +704,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       }, [onClose])
       const field = (label, k, type) => h('div', { className: 'msd-field', style: { marginBottom: 8 } },
         h('div', { className: 'msd-fl' }, label),
-        h('input', { className: 'msd-input', type: type || 'text', value: f[k], onChange: upd(k), style: { width: '100%' } }))
+        h('input', { className: 'msd-input', type: type || 'text', readOnly:!!initialFolder && k==='manuscript_id', value: f[k], onChange: upd(k), style: { width: '100%' } }))
       async function submit() {
         if (!f.manuscript_id.trim()) { setErr('稿号必填'); return }
         if (!f.title.trim()) { setErr('标题必填'); return }
         setBusy(true); setErr(null)
         try {
-          const r = await apiPost('/new', { ...f })
+          const r = await apiPost('/new', { ...f, existing_folder:initialFolder?.folder })
           onCreated(r)
         } catch (e) { setErr(e.message) } finally { setBusy(false) }
       }
@@ -719,7 +719,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('div', { className: 'msd-modal-top' },
             h('div', { className: 'msd-modal-title-block' },
               h('div', { className: 'msd-modal-title' }, '＋ 新建稿件'),
-              h('div', { className: 'msd-modal-journal' }, '保存本地稿件，并尝试在 Thunderbird 创建对应文件夹')),
+              h('div', { className: 'msd-modal-journal' }, initialFolder ? '使用已有文件夹 '+initialFolder.folder+'，保存后请再次同步邮件' : '保存本地稿件，并尝试在 Thunderbird 创建对应文件夹')),
             h('button', { className: 'msd-modal-close', onClick: onClose, 'aria-label': '关闭' }, '✕')),
           h('div', { className: 'msd-modal-body' },
             err && h('div', { style: { color: '#dc2626', marginBottom: 8 } }, err),
@@ -1850,6 +1850,9 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             `扫描 ${r.scanned_folders ?? 0} 个文件夹`,
             `新挂载 ${r.attached ?? 0} 封`,
           ]
+          if (r.created?.length) parts.push('补建 '+r.created.length+' 个目录')
+          if (r.filed) parts.push('归档 '+r.filed+' 封')
+          if (r.missing?.length) parts.push('缺少 '+r.missing.length+' 个目录')
           if (r.corrected) parts.push('其中纠正归属 '+r.corrected+' 封')
           if (r.updated) parts.push('更新 '+r.updated+' 封')
           if (r.queued) parts.push('待确认 '+r.queued+' 封')
@@ -1892,7 +1895,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             view !== '统计分析' && h('input', { className: 'msd-search', type: 'search', placeholder: view==='分析结果'?'搜稿号、姓名、依据…':view === '邮件中心' ? '搜索邮件…' : '搜索稿件…', value: search, onChange: e => setSearch(e.target.value), 'aria-label': '全局搜索' }),
             h('button', { className: 'msd-btn primary', onClick: () => setNewOpen(true), title: '新建稿件并尝试创建 Thunderbird 文件夹' }, '＋ 新建稿件'),
             h('button', { className: 'msd-btn', onClick: () => setEmailOpen(true), title: '调用邮件助手读取最近邮件并整理到稿件库，可设置 DSH 定时任务' }, '📬 整理邮件'),
-            h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '按稿号从 Thunderbird 同步邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
+            h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '按稿号核对文件夹。启用自动归档后会补建缺失目录并移动已关联的收件箱邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
             h('button',{className:'msd-btn',onClick:()=>switchView('分析结果'),title:'核对归属后，按稿件启动独立分析'},'分析邮件'),
             h('button', { className: 'msd-btn', onClick: () => setStatusOpen(true), title: '自定义状态阶段' }, '⚙ 状态'),
             h('button', { className: 'msd-btn', onClick: reload, title: '刷新' }, '↻ 刷新'))),
@@ -1902,7 +1905,10 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
         syncResult && h('div',{className:syncResult.errors?.length?'msd-warnbar':'msd-okbar',style:{display:'flex',gap:8,alignItems:'start',maxHeight:'24vh',overflow:'auto',flexShrink:0}},
           h('details',{style:{flex:1,minWidth:0,overflowWrap:'anywhere'}},
-            h('summary',{style:{cursor:'pointer'}},syncResult.summary,' · ',syncResult.errors?.length ? syncResult.errors.length+' 条提示，查看明细':'按稿件查看'),
+            h('summary',{style:{cursor:'pointer'}},syncResult.summary,syncResult.orphans?.length ? '，待建稿 '+syncResult.orphans.length+' 个' : '', ' · ',syncResult.errors?.length ? syncResult.errors.length+' 条提示，查看明细':'按稿件查看'),
+            syncResult.created?.length>0 && h('p',null,'已补建：'+syncResult.created.join('、')),
+            syncResult.missing?.length>0 && h('p',null,'缺少目录：'+syncResult.missing.join('、')),
+            ...(syncResult.orphans || []).map(o=>h('button',{key:o.folder,className:'msd-btn',style:{margin:6},onClick:()=>setNewOpen(o)},'为 '+o.folder+' 建稿')),
             ...(syncResult.errors || []).map((e,i)=>h('p',{key:i},e)),
             ...(syncResult.details || []).map(d=>h('button',{key:d.manuscript_id,className:'msd-btn',style:{display:'block',whiteSpace:'normal',marginTop:6},onClick:()=>setSelectedId(d.manuscript_id)},
               d.manuscript_id+'　新增 '+d.attached+' · 更新 '+d.updated+' · 跳过 '+d.dup+' · 本轮共 '+d.total+' 封'))),
@@ -2030,12 +2036,21 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         }),
         statusOpen && h(StatusModal, { onClose: () => setStatusOpen(false), onSaved: reload, rows: st.rows }),
         newOpen && h(NewManuscriptModal, {
+          initialFolder:newOpen===true ? null : newOpen,
           statuses: st.statuses,
           onClose: () => setNewOpen(false),
           onCreated: r => {
             setNewOpen(false)
             let msg = `稿件 ${r.manuscript_id} 已创建`
             let tone = 'ok'
+            if (r.existing_folder) {
+              msg += '，请再次同步邮件以导入已有往来'
+              setSyncResult(prev=>{
+                if (!prev) return prev
+                const orphans=prev.orphans.filter(o=>o.id!==r.manuscript_id)
+                return {...prev,orphans}
+              })
+            }
             if (r.folder) {
               if (r.folder_created) {
                 msg += `，已生成 Thunderbird 文件夹 ${r.folder}`

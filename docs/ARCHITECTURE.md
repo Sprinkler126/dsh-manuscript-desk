@@ -27,7 +27,7 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 ## 邮件链路
 
 ```text
-同步邮件 → POST /sync → thunderbird.js → DSH 宿主 Thunderbird MCP
+同步邮件 → POST /sync → mail.js 的 syncMailbox → thunderbird.js → DSH 宿主 Thunderbird MCP
          → syncFolders → mail.js → 稿件 Markdown / mail-review.json
 
 整理邮件 → POST /email-automation → DSH schedule → 新会话
@@ -43,7 +43,7 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 人工确认 → POST /mail-review → mail.js → 关联到稿件或所选审稿人
 ```
 
-上图省略 /manuscript-desk 前缀。同步先读邮件头，再持有本地队列锁检查归属和提交，网络查询期间不占用稿件写锁。每次按稿件写入，部分成功可重试。ms_sync_folders 接收调用者提供的邮件头，本身不连接 Thunderbird。dry_run 为 true 时不落稿件或队列数据。宿主与子会话权限分别配置，详见 [Thunderbird 接入与验收](THUNDERBIRD.md)。
+上图省略 /manuscript-desk 前缀。同步先读邮件头，在 flat 自动归档模式下核对目录、补建并按 Message-ID 移动已关联的本轮收件箱来信，再持有本地队列锁检查归属和提交，网络查询期间不占用稿件写锁。每次按稿件写入，部分成功可重试。ms_sync_folders 接收调用者提供的邮件头，本身不连接 Thunderbird。dry_run 为 true 时不落稿件或队列数据。宿主与子会话权限分别配置，详见 [Thunderbird 接入与验收](THUNDERBIRD.md)。
 
 ## 换机与开发
 

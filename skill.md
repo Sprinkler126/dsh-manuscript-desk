@@ -101,7 +101,7 @@ mcp__thunderbird__get_email_reference(reference="<search_live_email 返回的 re
 2. 委派 `mail_assistant` 只读扫描配置账号的 INBOX 最近一段时间（默认 24 小时）的邮件；邮件助手只返回候选和匹配依据，不修改邮件。
 3. 主会话按当前任务规则处理。开启自动归档时，仅对唯一匹配且置信度高的候选调用 `ms_file_email`，传入稿号、Message-ID 和 INBOX 的实时 reference。工具按稿号建目录、移动、复核已读状态并关联。失败时报告，不重试移动。只读模式用 `ms_attach_email`。不确定的审稿邮件用 `ms_queue_email` 入队。
 4. 在稿件库的 `邮件整理/` 写入一份带时间的 Markdown 报告。
-5. 禁止发信、起草、删除、修改已读或星标。邮箱写入仅允许已开启自动归档的整理任务通过 ms_file_email 完成。
+5. 禁止发信、起草、删除、修改已读或星标。整理会话仅在开启自动归档时通过 ms_file_email 移动邮件。工作台的「同步邮件」另行核对和补建目录，归档已关联的本轮收件箱来信。不要自行重试移动。
 
 ## 硬规则（必须严格遵守）
 

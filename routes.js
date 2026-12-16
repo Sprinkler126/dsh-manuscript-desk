@@ -1,8 +1,8 @@
 import { analysisList, startAnalysis, decideAnalysis } from './analysis.js'
-import { hostTools, flatFolderAllowed, syncThunderbird } from './thunderbird.js'
+import { hostTools, flatFolderAllowed } from './thunderbird.js'
 import { locked, conflict } from './storage.js'
 import { correctHistory, recommendations, editorialState, transition, overview, editReviewer, updateRound, check } from './workflow.js'
-import { pending,queueMail,changeMail,syncFolders } from './mail.js'
+import { pending,queueMail,changeMail,syncMailbox,folderId } from './mail.js'
 import { join } from 'node:path'
 /**
  * Host-side HTTP API for the manuscript panel: /manuscript-desk/* JSON
@@ -13,7 +13,6 @@ import { join } from 'node:path'
  */
 import {
   DEFAULT_STATUSES,
-  manuscriptIds,
   readManuscript,
   writeManuscript,
   listManuscripts,
@@ -641,6 +640,9 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const id = normalizeId(a.manuscript_id)
         const title = normalizeId(a.title)
         if (!id || !title) return sendErr(res, 400, 'bad_request', 'manuscript_id 和 title 必填')
+        const existing=normalizeId(a.existing_folder)
+        if (existing && (!options.flatFolders || folderId(existing,options.folderPrefix)!==id || !flatFolderAllowed(id,options.folderPrefix)))
+          return sendErr(res,400,'bad_request','目录与稿号不匹配')
         // Reject duplicates early for a clear message.
         try {
           await readManuscript(root, id)
@@ -660,6 +662,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
           tags: normalizeId(a.tags),
         })
 
+        if (existing) return sendOk(res,{manuscript_id:id,file:created?.file,existing_folder:existing})
         // Best-effort: create the manuscript's Thunderbird folder.
         const prefix = options.folderPrefix || 'Manuscripts'
         const folderName = options.flatFolders ? id : `${prefix}.${id}`
@@ -728,11 +731,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const account = normalizeId(a.account) || options.account || 'account1'
         const prefix = normalizeId(a.folder_prefix) || options.folderPrefix || 'Manuscripts'
 
-        const flatIds = options.flatFolders
-          ? new Set((await manuscriptIds(options.root)).filter(id=>flatFolderAllowed(id,prefix)))
-          : null
-        return sendOk(res, await syncThunderbird(callTool,account,prefix,flatIds,
-          (entries,complete)=>syncFolders(root,prefix,entries,false,complete && options.flatFolders && account===options.account && prefix===options.folderPrefix)))
+        return sendOk(res, await syncMailbox(options,callTool,account,prefix))
       } catch (error) {
         return sendErr(res, 500, 'sync_failed', error instanceof Error ? error.message : String(error))
       }

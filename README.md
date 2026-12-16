@@ -97,6 +97,8 @@ The plugin row in `cordis.patch.yml` also accepts explicit config:
 
 The [host MCP row](examples/cordis.thunderbird-mcp.example.yml) enables **同步邮件**. Each folder named Manuscripts.ID or Manuscripts/ID maps to a manuscript. The plugin groups by Message-ID and exact reviewer addresses, preserves existing decisions and lists partial failures by manuscript. No remote deletions propagate. A new message appearing under multiple manuscripts goes to **邮件中心** for confirmation. The default read-only example cannot create IMAP folders.
 
+With `folder_mode: flat` and `auto_file: true`, **同步邮件** also creates missing folders and moves uniquely linked current-round INBOX mail after a complete scan. Existing legacy folders are reused. The plugin verifies Message-ID and read state after MOVE. Expand the summary to create a local manuscript for a suggested folder, enter its title, then sync again. Sync never changes editorial decisions.
+
 The separate [mail preset](examples/cordis.mail-assistant.example.yml) and schedule service enable **整理邮件**, which scans INBOX only. See the [deployment playbook](docs/AGENT_DEPLOY.md) for account configuration and checks.
 
 ## Email organization and DSH Automation

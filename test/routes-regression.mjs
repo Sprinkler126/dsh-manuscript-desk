@@ -403,5 +403,48 @@ check('failed MCP search cannot appear as zero emails',(await syncPanel()).statu
 responses.imap_list_folders={}
 check('malformed folder list fails explicitly',(await syncPanel()).status===500)
 
+// Isolated IMAP simulation: the only writable source is a linked INBOX message.
+const {syncMailbox,changeMail}=await import(new URL('../mail.js', import.meta.url).href)
+const vault=mkdtempSync(join(tmpdir(),'msd-repair-'))
+mkdirSync(join(vault,'Manuscripts'))
+for (const id of ['AE-1','AE-2']) writeFileSync(join(vault,'Manuscripts',id+'.md'),manuscript(id,'外审'))
+const cfg={...config,root:vault}
+const boxes={INBOX:[{message_id:'<linked>',reference:'ref',unread:false,subject:'Re: AE-1'}],
+  'Manuscripts.AE-2':[],'AE-99':[],Personal:[]}
+let writes=0
+async function mockIMAP(tool,a) {
+  switch (tool.replace('mcp__thunderbird__','')) {
+    case 'imap_list_folders': return {account_id:cfg.account,folders:Object.keys(boxes)}
+    case 'list_accounts': return {accounts:[{account_id:cfg.account,from_email:'me@example.org'}]}
+    case 'search_live_email': return page(a.folder,boxes[a.folder])
+    case 'create_folder':
+      writes++
+      boxes[a.name]=[]
+      return {created:true,folder:a.name}
+    case 'organize_emails':
+      writes++
+      check('MOVE uses exact live reference',a.action==='move' && a.references[0]==='ref' && a.destination==='AE-1')
+      boxes[a.destination].push(boxes.INBOX.shift())
+      return {complete:true,results:[{source:'INBOX',destination:a.destination,account_id:cfg.account,status:'completed',reference:'ref'}]}
+    default: throw Error(tool)
+  }
+}
+const runSync=(opts=cfg)=>syncMailbox(opts,mockIMAP,cfg.account,cfg.folderPrefix)
+await changeMail(vault,{manuscript_id:'AE-1',folder:'INBOX',...boxes.INBOX[0]})
+const preview=await runSync({...cfg,autoFile:false})
+check('read-only reports missing and orphan, reuses legacy',!writes && preview.missing.join()==='AE-1' && preview.orphans.map(o=>o.id).join()==='AE-99')
+boxes['Manuscripts.AE-2']=undefined
+boxes['Manuscripts.AE-3']=[]
+const partial=await runSync()
+check('incomplete scan blocks mailbox writes',!writes && partial.errors.length>0)
+boxes['Manuscripts.AE-2']=[]
+const repaired=await runSync()
+check('repairs linked mail and missing folder',writes===2 && repaired.filed===1 && repaired.updated===1 &&
+  repaired.created.join()==='AE-1' && !repaired.errors.length && !boxes['AE-1'][0].unread)
+check('repair is idempotent',!(await runSync()).updated && writes===2)
+const fromFolder=await call('/manuscript-desk/new','POST',{manuscript_id:'AE-99',existing_folder:'AE-99',title:'Imported'})
+check('adopt folder after confirmation',fromFolder.payload.value?.existing_folder==='AE-99')
+check('reject mismatched folder',(await call('/manuscript-desk/new','POST',{manuscript_id:'AE-88',existing_folder:'AE-99',title:'Wrong'})).status===400)
+
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)
 process.exitCode = failures === 0 ? 0 : 1

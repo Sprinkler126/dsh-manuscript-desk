@@ -123,7 +123,7 @@ DSH_MANUSCRIPT_DESK_ROOT="/data/manuscripts" DSH_MANUSCRIPT_DESK_ACCOUNT="accoun
 | 整理邮件 | [mail 预设与委派工具](examples/cordis.mail-assistant.example.yml) 和 schedule | 用 mail_assistant 扫描 INBOX，写本地报告 |
 | 邮件中心 | 稿件库 | 人工选择稿件和审稿人，确认或忽略 |
 
-这三项均不会移动或删除源邮件。默认示例只读。自动建文件夹需要额外配置。首次接入先读[配置步骤与验证用例](docs/THUNDERBIRD.md)。
+默认配置下同步只读邮箱。启用 `folder_mode: flat` 和 `auto_file: true` 后，「同步邮件」还会补建缺失的稿号目录，并将本轮已关联、仍在收件箱的来信归档。展开结果可为未建稿的目录补建本地稿件。首次接入先读[配置步骤与验证用例](docs/THUNDERBIRD.md)。
 
 ## 邮件整理与 DSH 自动化任务
 

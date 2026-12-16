@@ -1,6 +1,6 @@
 {
   "name": "dsh-manuscript-desk",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "description": "Manuscript review workbench for DeepSeek Harness: Markdown vault, kanban board, reviewers, email sync/organization, DSH automation and agent tools.",
   "license": "MIT",
   "author": "Sprinkler126",
