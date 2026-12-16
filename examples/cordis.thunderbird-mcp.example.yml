@@ -1,3 +1,4 @@
+# For analysis only, append get_email to TB_MCP_TOOLS after checking data-sharing requirements.
 # Host tools for folder sync. Apply through DSH configuration, not the plugin bundle.
 # Replace both paths and the account ID. See docs/THUNDERBIRD.md for optional folder creation.
 - insert:

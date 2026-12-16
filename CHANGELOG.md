@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- Add single-manuscript mail analysis sessions, editor-reviewed changes and searchable decision history.
+- Copy individual email addresses, manuscript titles, IDs and author names with a right click.
+
 ## 1.16.1
 
 - Support root folders named by manuscript ID and retain prefixed folders.

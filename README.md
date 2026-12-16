@@ -6,7 +6,7 @@
 
 **Deploying with an AI agent?** Follow the step-by-step [Agent deployment playbook](docs/AGENT_DEPLOY.md) (also available in [中文](docs/AGENT_DEPLOY.zh.md)); it covers installation, `mail_assistant`/Thunderbird setup, DSH Automation scheduling and verification.
 
-## Version 1.16
+## Version 1.17
 
 [Deployment](docs/AGENT_DEPLOY.md) · [Thunderbird setup (中文)](docs/THUNDERBIRD.md) · [Architecture (中文)](docs/ARCHITECTURE.md)
 
@@ -107,6 +107,12 @@ Open the workbench and click **📬 整理邮件**:
 - The workflow never sends or drafts mail, only moves mail when auto_file is enabled and never deletes mail, and never changes read/flag state. Only review-related but uncertain emails are listed as **待人工确认**; clearly unrelated mail (recruiting, marketing, subscriptions, CI notifications) is counted under **未匹配/其他** and is not attached.
 
 The schedule service is part of the standard DSH web composition (`@deepseek-ai/dsh-schedule`). If it is unavailable, the panel shows that both immediate and scheduled runs are disabled.
+
+## Mail analysis and decisions
+
+After organizing mail and syncing manual corrections, open 分析邮件. Enable DSH schedule and add get_email to the host Thunderbird tool allowlist alongside search_live_email. Each new session receives one manuscript's history and up to five previously unanalyzed inbound emails from its current round. Up to 2,400 characters per message go to the configured model. Attachments are excluded.
+
+Review suggestions in 分析结果. Accept to apply the displayed change or reject to leave the manuscript untouched. Both actions persist in the vault's mail-analysis/ directory. Migrate this directory with the vault. Search by date of generation or decision, title, manuscript ID, sender, or evidence. Right-click a title, ID, author, or address to copy it.
 
 ## Vault format
 

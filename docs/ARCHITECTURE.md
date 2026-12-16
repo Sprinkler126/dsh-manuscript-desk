@@ -12,6 +12,7 @@
 | ops.js、storage.js | Markdown 读写、配置、版本检查、文件锁与原子替换 |
 | thunderbird.js | 通过宿主 MCP 查 IMAP 文件夹、分段读取邮件头、识别方向 |
 | mail.js | 按稿件批量导入、同一稿件库内的 Message-ID 归属、待确认队列、关联与解除 |
+| analysis.js | 单稿会话、来信匹配、变更校验和按稿号保存的处理记录 |
 | mail-task.js | 定时任务标记、时间、委派 mail_assistant 的会话提示词 |
 | examples/、docs/、test/ | 脱敏示例、部署与运维说明、隔离测试 |
 
@@ -21,7 +22,7 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 
 前端保存详情时携带 revision。当前轮数据在 Markdown 文件头顶层，历史在 rounds 数组。更正历史不改变当前轮，进度记录在 Markdown 正文。每次写入通过同目录临时文件替换；插件间协作锁不能阻止外部编辑器写入。不要在多台设备同时编辑同一份同步目录。
 
-## 两条邮件链路
+## 邮件链路
 
 ```text
 同步邮件 → POST /sync → thunderbird.js → DSH 宿主 Thunderbird MCP
@@ -30,6 +31,11 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 整理邮件 → POST /email-automation → DSH schedule → 新会话
          → ms_list / ms_get → mail_assistant → mail 预设 Thunderbird MCP
          → ms_file_email（可选宿主 MOVE）/ ms_attach_email / ms_queue_email → 本地关联或待确认 + Markdown 报告
+
+分析邮件 → POST /analysis → 每稿独立的一次性 schedule 任务
+         → ms_analysis_input → 宿主 MCP 查找邮件、读取正文片段
+         → ms_analysis_submit → mail-analysis/ 下的稿件分析记录
+接受或拒绝 → POST /analysis → 保存处理结果，只有接受才写稿件
 
 人工确认 → POST /mail-review → mail.js → 关联到稿件或所选审稿人
 ```

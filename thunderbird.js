@@ -28,7 +28,7 @@ export function addresses(header) {
 
 // IMAP returns newest UIDs, which need not be ordered by the Date header.
 // Split both halves of a truncated search. A single day cannot be split further.
-async function readFolder(call, account, folder, errors) {
+export async function readFolder(call, account, folder, errors) {
   const windows = [{}]
   const headers = new Map()
   let expected

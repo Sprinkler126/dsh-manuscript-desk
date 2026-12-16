@@ -1,3 +1,4 @@
+import { analysisList, startAnalysis, decideAnalysis } from './analysis.js'
 import { hostTools, flatFolderAllowed, syncThunderbird } from './thunderbird.js'
 import { locked, conflict } from './storage.js'
 import { correctHistory, recommendations, editorialState, transition, overview, editReviewer, updateRound, check } from './workflow.js'
@@ -235,6 +236,17 @@ export function registerPanelRoutes(ctx, options, access = {}) {
   }
 
   const callTool = hostTools(ctx)
+  reg({
+    kind:'exact',path:ROUTE_PREFIX+'/analysis',
+    async handler(req,res) {
+      if (req.method==='GET') return sendOk(res,await analysisList(root))
+      if (req.method!=='POST') return sendErr(res,405,'method_not_allowed','GET or POST only')
+      const a=parseJsonBody(await readBody(req))
+      check(typeof a.id==='string' && a.id,'缺少稿号')
+      if (a.action==='start') return sendOk(res,await startAnalysis(root,a.id,getSchedule(),scheduleTarget()))
+      return sendOk(res,await decideAnalysis(root,a))
+    },
+  })
 
   reg({
     kind: 'exact', path: ROUTE_PREFIX + '/mail-review',
