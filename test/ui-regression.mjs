@@ -87,6 +87,7 @@ new Function(src)()
 
 // ── board fixture ───────────────────────────────────────────────────────────
 const boardValue = {
+  tasks: [{id:'MS-1',group:'紧急处理',priority:0,reason:'邀请需跟进；建议补邀 1 人',deadline:'已逾期 5 天',due:'2026-12-10',pending:1,reports:0,committed:0,target:2}],
   today: '2026-12-15',
   statuses: ['初审', '外审', '返修', '终审', '录用', '退稿'],
   columns: [
@@ -205,6 +206,18 @@ await new Promise(r => setTimeout(r, 0))
 board = renderWith(boardCaptured, {}, board.hooks)
 
 const boardText = textOf(board.tree)
+const boardHooks = [...board.hooks]
+const todayBtn = buttonByText(board.tree,'今日待办 · 1')
+check('task count uses manuscript count',!!todayBtn)
+todayBtn.props.onClick()
+const tasksView = renderWith(boardCaptured,{},board.hooks)
+let listEl
+walk(tasksView.tree,n=>{if(n.type?.name==='WorkList')listEl=n})
+const listTree=renderWith(listEl.type,listEl.props,[]).tree
+const cards=[]
+walk(listTree,n=>{if(n.props?.className==='msd-task')cards.push(n)})
+check('one card retains all reminders and deadline',cards.length===1 && ['建议补邀 1 人','邀请需跟进','已逾期 5 天'].every(t=>textOf(cards[0]).includes(t)))
+board=renderWith(boardCaptured,{},boardHooks)
 check('toolbar keeps new/sync/status/refresh controls',
   ['＋ 新建稿件', '📬 整理邮件', '🔄 同步邮件', '⚙ 状态', '↻ 刷新'].every(t => boardText.includes(t)))
 check('quick filters present', ['已逾期', '7天内', '本月', '审稿人逾期'].every(t => boardText.includes(t)))

@@ -104,13 +104,14 @@ The workbench's **📬 整理邮件** action does not read IMAP directly. It cre
 1. A `mail` preset must exist with a Thunderbird MCP client and read/search tools. A ready-to-adapt example is [`examples/cordis.mail-assistant.example.yml`](../examples/cordis.mail-assistant.example.yml). Replace the placeholder executable path, Thunderbird profile path, and account id.
 2. A tool named `mail_assistant` must be available to standard sessions. The example mounts it with `@deepseek-ai/dsh-tool-subagent` (`provider: spawn`, `agentPreset: mail`, `maxDepth: 1`).
 3. In standard sessions the user should see `mail_assistant` but not the full `mcp__thunderbird__*` schema. This is the architecture the workflow prompt expects.
-4. The example uses `TB_MCP_PROFILE: draft-only` and a read-only tool allowlist. The workbench organizer only needs search/read/reference tools. If the user also runs the separate daily-digest workflow that marks ads read or adds flags, that workflow needs a different profile (`full` plus an explicit allowlist with no send tools); do not silently widen this organizer's permissions.
+4. The sample restricts Thunderbird MCP to a read-only tool list. Verify the preset dependencies are installed. Both immediate and scheduled INBOX organization require the DSH schedule service.
 
-Also verify DSH's Thunderbird MCP credential is configured for the chosen account. If `mcp__thunderbird__search_live_email` returns `No IMAP password configured...`, tell the user to run the documented `tbmail password-set --account <id> --protocol imap` command themselves.
+### Folder sync and machine setup
 
-### Deterministic "同步邮件" button
-
-The existing **🔄 同步邮件** button and automatic `Manuscripts.*` folder creation use `mcp__thunderbird__*` through the host tool registry. That is separate from `mail_assistant`. If the user needs those features, configure a host-visible MCP row such as [`examples/cordis.thunderbird-mcp.example.yml`](../examples/cordis.thunderbird-mcp.example.yml) in addition to the mail-assistant setup. The email-organization workflow does not require that host-visible row.
+1. On the DSH host, configure an IMAP account in Thunderbird. Find its profile folder containing prefs.js. With uv installed, run `uv tool install thunderbird-mcp==0.5.0` ([upstream package](https://pypi.org/project/thunderbird-mcp/0.5.0/)). Resolve the executable with `(Get-Command thunderbird-mcp).Source` or `command -v thunderbird-mcp`. Set TB_PROFILE to that directory and run `tbmail accounts` locally. Match the actual account ID across TB_ACCOUNT and the plugin account option. Configure authentication under the same OS user using the [upstream guide](https://github.com/simonjamescarroll/thunderbirdmcp).
+2. Apply the [host row](../examples/cordis.thunderbird-mcp.example.yml) via DSH configuration. Replace both absolute paths and account ID. Keep serverName thunderbird. Avoid duplicate instances in the same scope. The host must expose list_accounts, imap_list_folders and search_live_email under mcp__thunderbird__. The organizer alone does not need this row.
+3. The read-only example cannot create folders. Create Manuscripts.TEST-001 or Manuscripts/TEST-001 on IMAP manually. To opt into automatic dot-separated folder creation on panel creation only, set TB_MCP_PROFILE=full, TB_MCP_TOOLSETS=core,organize and TB_MCP_TOOLS=list_accounts,imap_list_folders,search_live_email,create_folder on the host row only. Keep the assistant read-only.
+4. In a test vault create TEST-001, sync a folder containing a known message and repeat. Expect one local association and no new association on retry. Check warnings for missing IDs, conflicts and partial failures. Each folder receives up to 15 date-window queries of 100 headers each. A single day exceeding 100 results may remain incomplete. Existing associations are retained when mail is removed from the server. The organizer only scans INBOX and does not run folder sync.
 
 ## 3. Vault and session working directory
 
@@ -194,6 +195,8 @@ The generated task prompt starts with an internal marker of the form `[dsh-manus
 - **Before removing the bundle**, pause or delete its `审稿工作台 · 邮件整理` Automation task. Otherwise it will keep launching sessions whose prompt refers to tools that no longer exist.
 - `email-automation.json` is only bookkeeping for the workbench; the real task lives in DSH Automation storage. If the task was deleted externally, the workbench clears/recreates its managed task on the next save/run.
 - Moving the vault to a new machine/path: update `root`/`session_cwd`, then save the schedule again from the panel; the generated prompt embeds the vault path.
+
+Before migration pause the old task and back up the vault. Copy Manuscripts, settings.json, mail-review.json, templates and reports to an empty directory. Exclude lock files, credentials and email-automation.json. Check manuscript counts and archived rounds. Reconfigure the new paths and account ID, then save the schedule again to refresh its prompt.
 
 ## 8. Common failures
 

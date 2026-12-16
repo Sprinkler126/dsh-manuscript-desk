@@ -1,3 +1,4 @@
+import { atomic, locked, optional, digest, conflict } from './storage.js'
 /**
  * Vault operations shared by the agent tools and the HTTP panel routes.
  * File format: Markdown + YAML frontmatter (block style, recursive parser).
@@ -9,7 +10,7 @@
  *                 emails[] same shape as manuscript-level emails}).
  * @module dsh-manuscript-desk/ops
  */
-import { readFile, writeFile, readdir, mkdir, unlink } from 'node:fs/promises'
+import { readFile, readdir, mkdir, unlink } from 'node:fs/promises'
 import { join, resolve, sep, dirname } from 'node:path'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -23,21 +24,20 @@ const EMAIL_AUTOMATION_FILE = 'email-automation.json'
 
 /** Read the vault settings (status list), falling back to defaults. */
 export async function loadSettings(root) {
-  try {
-    const raw = await readFile(join(root, SETTINGS_FILE), 'utf8')
-    const s = JSON.parse(raw)
-    const list = Array.isArray(s.statuses)
-      ? s.statuses.map(x => String(x ?? '').trim()).filter(Boolean)
-      : []
-    return { statuses: list.length > 0 ? [...new Set(list)] : [...DEFAULT_STATUSES] }
-  } catch {
-    return { statuses: [...DEFAULT_STATUSES] }
-  }
+  const raw = await optional(join(root, SETTINGS_FILE), '{}')
+  const data = JSON.parse(raw)
+  const statuses = data.statuses ?? DEFAULT_STATUSES
+  if (!Array.isArray(statuses) || !statuses.length || statuses.some(x => typeof x !== 'string' || !x.trim()))
+    throw new Error('settings.json 中的状态列表无效')
+  const closed = data.closed ?? statuses.filter(x => isClosedStatus(x))
+  if (!Array.isArray(closed)) throw new Error('结稿状态配置无效')
+  return { statuses: [...new Set(statuses)], closed, revision: digest(raw) }
 }
 
 export async function saveSettings(root, settings) {
   await mkdir(root, { recursive: true })
-  await writeFile(join(root, SETTINGS_FILE), JSON.stringify({ statuses: settings.statuses }, null, 2) + '\n', 'utf8')
+  const { statuses, closed } = settings
+  await atomic(join(root, SETTINGS_FILE), JSON.stringify({ statuses, closed }, null, 2) + '\n')
 }
 
 /** Configured board stages, in display order. */
@@ -89,24 +89,19 @@ export function resolveDeskOptions(config) {
 
 /** Read persisted workbench automation state (task id, last chosen schedule). */
 export async function loadEmailAutomation(root) {
-  try {
-    const raw = await readFile(join(root, EMAIL_AUTOMATION_FILE), 'utf8')
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
+  return JSON.parse(await optional(join(root, EMAIL_AUTOMATION_FILE), '{}'))
 }
 
 export async function saveEmailAutomation(root, state) {
   await mkdir(root, { recursive: true })
-  await writeFile(join(root, EMAIL_AUTOMATION_FILE), JSON.stringify(state, null, 2) + '\n', 'utf8')
+  await atomic(join(root, EMAIL_AUTOMATION_FILE), JSON.stringify(state, null, 2) + '\n', 'utf8')
 }
 
 // ── YAML: scalars ──────────────────────────────────────────────────────
 
 function unquoteScalar(s) {
   if (!s) return s
+  if (s.startsWith('"') && s.endsWith('"')) return JSON.parse(s)
   if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) return s.slice(1, -1)
   if (s === 'true') return true
   if (s === 'false') return false
@@ -139,6 +134,7 @@ function quoteScalar(val) {
   if (typeof val === 'boolean' || typeof val === 'number') return String(val)
   if (val === null || val === undefined) return 'null'
   const s = String(val)
+  if (!s || /[\r\t]/.test(s)) return JSON.stringify(s)
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return JSON.stringify(s)
   // Quote strings that a YAML reader would otherwise interpret as numbers
   // or booleans (e.g. a category named "111").
@@ -182,7 +178,7 @@ function parseYaml(text) {
       if (t.indent < minIndent) break
       if (t.isList) break
       const m = t.content.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
-      if (!m) { pos++; continue }
+      if (!m) throw new Error('无法解析稿件字段')
       const key = m[1]
       const rest = m[2].trim()
       pos++
@@ -228,7 +224,7 @@ function parseYaml(text) {
       while (pos < tokens.length && !tokens[pos].isList && tokens[pos].indent >= itemIndent) {
         const ft = tokens[pos]
         const fm = ft.content.match(/^([A-Za-z0-9_]+)\s*:\s*(.*)$/)
-        if (!fm) { pos++; continue }
+        if (!fm) throw new Error('无法解析列表字段')
         pos++
         const ffk = fm[1], ffrest = fm[2].trim()
         if (ffrest !== '') {
@@ -245,7 +241,9 @@ function parseYaml(text) {
     return items
   }
 
-  return parseMapping(0)
+  const result = parseMapping(0)
+  if (pos !== tokens.length) throw new Error('稿件缩进不正确')
+  return result
 }
 
 // ── YAML: block serializer ────────────────────────────────────────────
@@ -253,71 +251,20 @@ function parseYaml(text) {
 function dumpYaml(obj, indent = 0) {
   const pad = ' '.repeat(indent)
   const lines = []
-  for (const [key, val] of Object.entries(obj)) {
-    if (val === null || val === undefined) {
-      lines.push(`${pad}${key}: null`)
-    } else if (Array.isArray(val)) {
-      if (val.length === 0) {
-        lines.push(`${pad}${key}: []`)
-      } else if (val.every(v => typeof v !== 'object' || v === null)) {
-        lines.push(`${pad}${key}:`)
-        for (const item of val) lines.push(`${pad}  - ${quoteScalar(item)}`)
-      } else {
-        lines.push(`${pad}${key}:`)
-        for (const item of val) {
-          if (item && typeof item === 'object') {
-            const entries = Object.entries(item)
-            if (entries.length === 0) { lines.push(`${pad}  - {}`); continue }
-            const [fk, fv] = entries[0]
-            if (Array.isArray(fv)) {
-              lines.push(`${pad}  - ${fk}:`)
-              for (const sub of fv) {
-                if (sub && typeof sub === 'object') {
-                  const se = Object.entries(sub)
-                  if (se.length === 0) { lines.push(`${pad}      - {}`); continue }
-                  lines.push(`${pad}      - ${se[0][0]}: ${quoteScalar(se[0][1])}`)
-                  for (let si = 1; si < se.length; si++) {
-                    const [sk, sv] = se[si]
-                    lines.push(`${pad}        ${sk}: ${quoteScalar(sv)}`)
-                  }
-                } else {
-                  lines.push(`${pad}      - ${quoteScalar(sub)}`)
-                }
-              }
-            } else {
-              lines.push(`${pad}  - ${fk}: ${quoteScalar(fv)}`)
-            }
-            for (let ei = 1; ei < entries.length; ei++) {
-              const [ek, ev] = entries[ei]
-              if (Array.isArray(ev)) {
-                if (ev.length === 0) {
-                  lines.push(`${pad}    ${ek}: []`)
-                } else {
-                  lines.push(`${pad}    ${ek}:`)
-                  for (const sub of ev) {
-                    if (sub && typeof sub === 'object') {
-                      const se = Object.entries(sub)
-                      if (se.length === 0) { lines.push(`${pad}      - {}`); continue }
-                      lines.push(`${pad}      - ${se[0][0]}: ${quoteScalar(se[0][1])}`)
-                      for (let si = 1; si < se.length; si++) {
-                        lines.push(`${pad}        ${se[si][0]}: ${quoteScalar(se[si][1])}`)
-                      }
-                    } else {
-                      lines.push(`${pad}      - ${quoteScalar(sub)}`)
-                    }
-                  }
-                }
-              } else {
-                lines.push(`${pad}    ${ek}: ${quoteScalar(ev)}`)
-              }
-            }
-          } else {
-            lines.push(`${pad}  - ${quoteScalar(item)}`)
-          }
-        }
-      }
-    } else {
-      lines.push(`${pad}${key}: ${quoteScalar(val)}`)
+  for (const [key, value] of Object.entries(obj)) {
+    const prefix = pad + key + ':'
+    if (!Array.isArray(value)) {
+      if (value && typeof value === 'object') lines.push(prefix, dumpYaml(value, indent + 2))
+      else lines.push(prefix + ' ' + quoteScalar(value))
+      continue
+    }
+    if (!value.length) { lines.push(prefix + ' []'); continue }
+    lines.push(prefix)
+    for (const item of value) {
+      if (item && typeof item === 'object') {
+        const nested = dumpYaml(item, indent + 4)
+        lines.push(pad + '  - ' + (nested.trimStart() || '{}'))
+      } else lines.push(pad + '  - ' + quoteScalar(item))
     }
   }
   return lines.join('\n')
@@ -327,9 +274,8 @@ function dumpYaml(obj, indent = 0) {
 
 function parseFrontmatter(text) {
   const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/)
-  if (!match) return { meta: {}, body: text }
-  try { return { meta: parseYaml(match[1]), body: match[2] } }
-  catch { return { meta: {}, body: text } }
+  if (!match) throw new Error('稿件缺少有效的 YAML 文件头')
+  return { meta: parseYaml(match[1]), body: match[2] }
 }
 
 function serializeFrontmatter(meta, body) {
@@ -348,9 +294,11 @@ export async function ensureDir(root) {
 
 function normalizeReviewers(raw) {
   if (!Array.isArray(raw)) return []
-  return raw.map(r => {
-    if (!r || typeof r !== 'object') return null
+  return raw.map((r, i) => {
+    if (!r || typeof r !== 'object') throw new Error('审稿人条目应为对象')
     return {
+      ...r,
+      reviewer_id: r.reviewer_id || digest(JSON.stringify([r.name, r.email, i])).slice(0, 20),
       name: r.name || '',
       affiliation: r.affiliation || '',
       email: r.email || '',
@@ -362,18 +310,45 @@ function normalizeReviewers(raw) {
   }).filter(Boolean)
 }
 
+const revisions = new WeakMap()
+export const revision = meta => revisions.get(meta)
+export function validateId(id) {
+  if (!id || /[\\/:*?"<>|\x00-\x1f]/.test(id)) throw Object.assign(new Error('稿号无效'), { statusCode: 400 })
+}
 export async function readManuscript(root, id) {
+  validateId(id)
   const file = join(manuscriptDir(root), `${id}.md`)
   const text = await readFile(file, 'utf8')
   const { meta, body } = parseFrontmatter(text)
+  if (meta.type !== 'manuscript') throw new Error('非稿件笔记')
+  for (const k of ['reviewers','rounds','emails','tags']) {
+    if (meta[k] != null && !Array.isArray(meta[k])) throw new Error(k+' 应为列表')
+  }
+  revisions.set(meta, digest(text))
   meta.emails = Array.isArray(meta.emails) ? meta.emails : []
   meta.reviewers = normalizeReviewers(meta.reviewers)
+  for (const round of meta.rounds || []) {
+    if (Array.isArray(round.reviewers) && round.reviewers.some(r => !r.reviewer_id))
+      round.reviewers = normalizeReviewers(round.reviewers)
+  }
   meta.tags = Array.isArray(meta.tags) ? meta.tags : []
   return { meta, body, file }
 }
 
-export async function writeManuscript(file, meta, body) {
-  await writeFile(file, serializeFrontmatter(meta, body), 'utf8')
+export async function writeManuscript(file, meta, body, create = false) {
+  await locked(file, async () => {
+    const current = await optional(file, null)
+    if (revision(meta) !== undefined && (current === null || digest(current) !== revision(meta))) throw conflict()
+    if (create && current !== null) throw conflict()
+    // Only refresh the exact four-line overview emitted by ms_new.
+    const overview = /(^## 概览\r?\n\r?\n- 稿号：`[^`\r\n]+`\r?\n)- 状态：[^\r\n]*\r?\n- 截止：[^\r\n]*\r?\n- 作者：[^\r\n]*/m
+    const clean = value => String(value).replace(/[\r\n]+/g,' ')
+    const updated = body.replace(overview, (_,head) => head + '- 状态：'+clean(meta.status)+
+      '\n- 截止：'+clean(meta.due || '待定')+'\n- 作者：'+clean(meta.authors || '待填'))
+    const next = serializeFrontmatter(meta, updated)
+    await atomic(file, next)
+    revisions.set(meta, digest(next))
+  })
 }
 
 /** Permanently remove one manuscript note. Thunderbird emails are untouched. */
@@ -399,32 +374,42 @@ export async function deleteManuscript(root, id) {
   if (ms.meta.type !== 'manuscript') {
     throw Object.assign(new Error(`稿件 ${safeId} 不存在`), { statusCode: 404 })
   }
-  await unlink(file)
+  await locked(file, async () => {
+    if (digest(await readFile(file, 'utf8')) !== revision(ms.meta)) throw conflict()
+    await unlink(file)
+  })
   return { manuscript_id: ms.meta.manuscript_id || safeId, file }
 }
 
-export async function listManuscripts(root) {
+export function reviewOverdue(r,today) {
+  return r.status === '逾期' || !!(r.status === '已接受' && r.due_date && r.due_date < today)
+}
+
+export async function manuscriptIds(root) {
   const dir = manuscriptDir(root)
   if (!existsSync(dir)) return []
-  const entries = await readdir(dir)
+  return (await readdir(dir)).filter(name=>name.endsWith('.md')).map(name=>name.slice(0,-3))
+}
+
+export async function listManuscripts(root) {
+  const { closed } = await loadSettings(root)
   const results = []
   const today = todayString()
-  for (const entry of entries) {
-    if (!entry.endsWith('.md')) continue
-    const id = entry.slice(0, -3)
+  for (const id of await manuscriptIds(root)) {
     try {
       const { meta } = await readManuscript(root, id)
       if (meta.type === 'manuscript') {
-        const reviewers = normalizeReviewers(meta.reviewers)
-        const overdueReviewers = isClosedStatus(meta.status) ? 0 : reviewers.filter(r =>
-          r.due_date && r.due_date < today &&
-          !['已回稿', '已拒绝'].includes(r.status)
-        ).length
+        const reviewers = meta.reviewers
+        const paused = closed.includes(meta.status) || ['返修','终审'].includes(meta.status)
+        const overdueReviewers = paused ? 0 : reviewers.filter(r => reviewOverdue(r,today)).length
         const manuscriptEmails = Array.isArray(meta.emails) ? meta.emails.length : 0
         const reviewerEmails = reviewers.reduce((n, r) => n + (Array.isArray(r.emails) ? r.emails.length : 0), 0)
         const asText = v => (v === null || v === undefined ? '' : String(v))
         results.push({
-          id,
+          id, revision: revision(meta), closed: closed.includes(meta.status),
+          round: (meta.rounds || []).length + 1,
+          target: Number(meta.target || 2), decision: !!meta.decision,
+          returned: !!(meta.response || meta.attachments), started: meta.started, decided: meta.decided,
           manuscript_id: asText(meta.manuscript_id || id),
           title: asText(meta.title),
           authors: asText(meta.authors),
@@ -436,14 +421,14 @@ export async function listManuscripts(root) {
           reviewer_count: reviewers.length,
           reviewer_overdue: overdueReviewers,
           reviewer_summary: reviewers.map(r => ({
-            name: r.name,
+            reviewer_id: r.reviewer_id, name: r.name, withdrawn:r.withdrawn, invited_date: r.invited_date, submitted: r.submitted,
             status: r.status,
             due_date: r.due_date,
           })),
           email_count: manuscriptEmails + reviewerEmails,
         })
       }
-    } catch { /* skip unreadable */ }
+    } catch (e) { throw new Error(id + ".md 读取失败：" + e.message) }
   }
   return results
 }
@@ -463,7 +448,7 @@ export function todayString() {
 
 /** Statuses that mean the manuscript is no longer in the active workflow. */
 export function isClosedStatus(status) {
-  return /录用|退稿|拒稿|结题|归档/.test(String(status || ''))
+  return /^(已)?(录用|退稿|拒稿|结题|归档|撤稿|结稿)$/.test(String(status || ''))
 }
 
 /** IANA timezone of the host process, with a stable fallback. */

@@ -114,7 +114,7 @@ async function call(path, method, body) {
   if (!handler) throw new Error('route not found: ' + path)
   const req = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))])
   req.method = method
-  req.url = path
+  req.url = path.endsWith('/update') ? path + '/MS-2' : path
   let status = 200
   let payload = null
   const res = {
@@ -200,6 +200,154 @@ check('missing manuscript returns 404', missing.status === 404)
 const badId = await call('/manuscript-desk/delete', 'POST', { manuscript_id: '../settings' })
 check('path-like manuscript id rejected', badId.status === 400)
 check('settings file still present after rejected path id', existsSync(join(root, 'settings.json')))
+
+// Concurrent changes, round archives, editorial inbox and a chained rename.
+const { registerManuscriptTools } = await import('../tools.js')
+const tools = new Map()
+registerManuscriptTools({ tools: { register(t) { tools.set(t.name,t.execute); return () => {} } } }, { root })
+const update = fields => call('/manuscript-desk/update','POST',fields)
+const current = () => ops.readManuscript(root,'MS-2')
+const board = async () => (await call('/manuscript-desk/board','GET')).payload.value
+check('closed defaults are exact', !ops.isClosedStatus('拟录用') && ops.isClosedStatus('已撤稿'))
+const review = 'A: "quoted"\nB，第二条'
+await update({reviewer:{name:'Reviewer',status:'邀请中',invited_date:'2020-01-01',review}})
+const old = await current()
+const reviewer_id = old.meta.reviewers[0].reviewer_id
+check('pending invitations', (await board()).tasks.some(t => t.reason.includes('邀请已满')))
+const mail = {message_id:'mail1',folder:'Inbox',reason:'稿号近似',subject:'report',manuscript_id:'MS-2'}
+await tools.get('ms_queue_email')(mail)
+await tools.get('ms_queue_email')(mail)
+check('queue deduplicated', (await board()).pending.length === 1)
+const linked = await call('/manuscript-desk/mail-review','POST',{...mail,action:'submit',reviewer_id})
+check('manual confirmation', linked.status === 200 && !(await board()).pending.length)
+check('stale client rejected',(await update({revision:ops.revision(old.meta),reviewer:{reviewer_id,name:'B'}})).status === 409)
+const stale = await ops.writeManuscript(old.file,old.meta,old.body).catch(e=>e)
+check('stale agent rejected',stale?.statusCode === 409)
+await update({reviewers:[{...old.meta.reviewers[0],status:'已回稿',emails:[]}]})
+check('legacy update preserves latest mail',(await current()).meta.reviewers[0].emails.length === 1)
+await update({round:{target:1,decision:'',response:'',attachments:''}})
+check('ready for decision',(await tools.get('ms_today')()).text.includes('意见已收齐'))
+await update({round:{target:1,decision:'大修',response:'逐项回应',attachments:'revision.pdf'}})
+check('new round',(await update({nextRound:true})).status === 200)
+const second = (await current()).meta
+const first = second.rounds[0]
+check('archived reviewer and message',!second.reviewers.length && first.reviewers[0].emails[0].id === '<mail1>')
+check('escaped review roundtrip',first.reviewers[0].review === review && first.attachments === 'revision.pdf')
+check('comparison evidence',(await tools.get('ms_compare_revision')({manuscript_id:'MS-2'})).text.includes('逐项回应'))
+writeFileSync(join(root,'Manuscripts','MS-3.md'),manuscript('MS-3','初审'))
+const rename = await call('/manuscript-desk/settings','POST',{statuses:['外审','复审'],closed:['复审'],
+  renames:[{from:'初审',to:'外审'},{from:'外审',to:'复审'}]})
+check('rename uses original stages',rename.status === 200 && (await current()).meta.status === '复审' &&
+  (await ops.readManuscript(root,'MS-3')).meta.status === '外审')
+check('custom closed excluded',!(await board()).tasks.some(t=>t.id==='MS-2'))
+
+// Simulate editorial decisions with the same revision handshake as the panel.
+await call('/manuscript-desk/settings','POST',{statuses:ops.DEFAULT_STATUSES,closed:['录用','退稿'],migrations:[{from:'复审',to:'初审'}]})
+async function move(key,fields={}) {
+  const revision = ops.revision((await current()).meta)
+  return (await update({revision,flow:{key,...fields}})).status
+}
+check('initial reject without review', await move('reject')===200 && (await current()).meta.decision==='退稿')
+check('closed stage rejects new reviewers', (await update({reviewer:{name:'extra',status:'邀请中'}})).status===400)
+check('closed stage rejects another decision', await move('accept')===400)
+await update({status:'初审'})
+check('initial review cannot directly accept',await move('accept')===400)
+check('cannot use past deadline for new stage',await move('review',{due:'2001-01-01'})===400)
+check('send to review',await move('review')===200)
+const invite = {name:'A',email:'a@example.invalid',invited_date:'2000-01-01',due_date:'2000-01-10',status:'邀请中'}
+await update({reviewer:invite})
+check('duplicate invitation rejected',(await update({reviewer:invite})).status===400)
+const aid=(await current()).meta.reviewers[0].reviewer_id
+const patch = async values => (await update({reviewer:{reviewer_id:aid,...values}})).status
+check('impossible date rejected',await patch({due_date:'2000-02-31'})===400)
+await patch({status:'已接受'})
+check('accepted review past deadline',(await board()).tasks.some(t=>t.reason.includes('催审')))
+await patch({due_date:'2099-01-01'})
+check('extension clears alert',!(await board()).tasks.some(t=>t.reason.includes('催审')))
+await patch({status:'已回稿',recommendation:'小修'})
+await patch({status:'已接受'})
+check('correction clears submission date',!(await current()).meta.reviewers[0].submitted)
+await patch({status:'已回稿'})
+await update({reviewer:{name:'B',status:'已回稿',recommendation:'退稿'}})
+const {editorialState}=await import('../workflow.js')
+check('conflicting recommendations prompt human review',editorialState((await current()).meta,await ops.loadSettings(root)).hint.includes('不一致'))
+check('minor revision', await move('minor')===200)
+check('missing revision material blocks new round',await move('verify')===400)
+await update({round:{target:2,response:'已逐项修改',decision:'小修',attachments:''}})
+check('returned revision appears on task list',(await board()).tasks.some(t=>t.reason.includes('核对返修')))
+check('editor-only review',await move('verify')===200 && (await current()).meta.status==='终审')
+check('accept after verification',await move('accept')===200 && (await current()).meta.status==='录用')
+check('accepted manuscript has no tasks',!(await board()).tasks.some(t=>t.id==='MS-2'))
+
+// Archived corrections must target one round even after closure.
+const snapshot = await current()
+const historic = snapshot.meta.rounds[0]
+const correction = async (patch, rev) => update({
+  revision:rev || ops.revision((await current()).meta),
+  history:{number:historic.number,...patch},
+})
+check('cannot overwrite history without version', (await update({history:{number:'1',fields:{decision:'x'}}})).status===400)
+check('reject unknown historical round', (await correction({number:'9',fields:{decision:'x'}})).status===400)
+check('disallow nested email replacement', (await correction({fields:{emails:[]}})).status===400)
+check('reject invalid recommendation', (await correction({reviewer:{reviewer_id,recommendation:'invalid'}})).status===400)
+check('correct archived reviewer', (await correction({reviewer:{reviewer_id,recommendation:'小修',review:'核对结果'}})).status===200)
+check('reject stale history update', (await correction({fields:{decision:'小修'}},ops.revision(snapshot.meta))).status===409)
+check('correct archived decision', (await correction({fields:{decision:'大修后再审',response:'已回复',target:'3'}})).status===200)
+const corrected = await current()
+const updatedRound = corrected.meta.rounds[0]
+check('review and mail preserved',updatedRound.reviewers[0].recommendation==='小修' &&
+  updatedRound.reviewers[0].review==='核对结果' && updatedRound.reviewers[0].emails[0].id==='<mail1>')
+check('correction logged and dates preserved',corrected.body.includes('更正 R1 历史') &&
+  updatedRound.decided===historic.decided && updatedRound.decision==='大修后再审')
+check('other rounds and closed manuscript unchanged',JSON.stringify({...snapshot.meta,rounds:snapshot.meta.rounds.slice(1)})===
+  JSON.stringify({...corrected.meta,rounds:corrected.meta.rounds.slice(1)}))
+check('add archived reviewer',(await correction({reviewer:{name:'补录',status:'已回稿',recommendation:'录用'}})).status===200)
+const extra=(await current()).meta.rounds[0].reviewers.at(-1)
+check('no invented dates',!extra.invited_date && !extra.submitted)
+check('remove archived reviewer',(await correction({reviewer:{reviewer_id:extra.reviewer_id,remove:true}})).status===200)
+
+// One actionable card per manuscript, including a deadline and all reviewer alerts.
+const {overview} = await import('../workflow.js')
+function todo(reviewers,due='2026-12-20') {
+  const row = {id:'TEST',status:'外审',target:2,reviewer_summary:reviewers,due}
+  return overview([row],'2026-12-16').tasks
+}
+const pendingReview = {status:'邀请中',invited_date:'2026-12-15'}
+const single = todo([pendingReview])
+check('one card combines deadline and actual invitation gap',single.length===1 && single[0].reason==='建议补邀 1 人'
+  && single[0].pending===1 && single[0].deadline==='剩余 4 天' && single[0].group==='需要我操作')
+check('enough pending invitations',todo([pendingReview,pendingReview])[0].group==='等待他人')
+const urgent = todo(['甲','乙'].map(name=>({name,status:'已接受',due_date:'2026-12-14'})))
+check('multiple overdue reviewers keep both names',urgent.length===1 && urgent[0].priority===0
+  && urgent[0].reason.includes('甲') && urgent[0].reason.includes('乙'))
+check('deadline only',todo([{status:'已接受'},{status:'已接受'}])[0].group==='即将到期')
+check('no empty cards',!todo([{status:'已接受'},{status:'已接受'}],'').length)
+check('today is urgent',todo([], '2026-12-16')[0].deadline==='今天截止' && todo([],'2026-12-16')[0].priority===0)
+
+// Exercise the HTTP -> host MCP -> ms_sync_folders path without a mailbox.
+const syncCalls = []
+const responses = {
+  imap_list_folders:{structuredContent:{folders:[{folder:'Journal/MS-3'},'Other.MS-3']}},
+  list_accounts:{accounts:[{account_id:'account3',from_email:'me@example.invalid'}]},
+  search_live_email:{content:[{type:'text',text:JSON.stringify({truncated:true,results:[
+    {message_id:'demo-sync',sender:'',from:'Name <me@example.invalid>',subject:'test'}]})}]},
+}
+ctx.tools.get = name => ({async execute(a) {
+  if (name==='ms_sync_folders') return tools.get(name)(a)
+  syncCalls.push(a)
+  return responses[name.replace('mcp__thunderbird__','')]
+}})
+const syncPanel = () => call('/manuscript-desk/sync','POST',{folder_prefix:'Journal'})
+const synced = await syncPanel()
+check('custom prefix, folder, account and limit respected',synced.payload.value?.attached===1 &&
+  syncCalls[2].account==='account3' && syncCalls[2].folder==='Journal/MS-3' && syncCalls[2].limit===100)
+check('truncation visible',synced.payload.value.errors.some(e=>e.includes('100')))
+check('outbound address recognized',(await ops.readManuscript(root,'MS-3')).meta.emails[0].direction==='outbound')
+check('repeated sync deduplicates',(await syncPanel()).payload.value?.skipped_dup===1)
+responses.search_live_email={isError:true,content:[{type:'text',text:'IMAP unavailable'}]}
+check('failed MCP search cannot appear as zero emails',(await syncPanel()).status===500)
+responses.imap_list_folders={}
+check('malformed folder list fails explicitly',(await syncPanel()).status===500)
 
 console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURES`)
 process.exitCode = failures === 0 ? 0 : 1

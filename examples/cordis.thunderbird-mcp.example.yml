@@ -1,7 +1,5 @@
-# Optional Thunderbird MCP row for the DSH profile patch.
-# Copy this entry into the user's profile cordis.patch.yml, then adjust the
-# command path and Thunderbird account id. This example is NOT loaded by the
-# dsh-manuscript-desk bundle itself.
+# Host tools for folder sync. Apply through DSH configuration, not the plugin bundle.
+# Replace both paths and the account ID. See docs/THUNDERBIRD.md for optional folder creation.
 - insert:
     - id: mcp-thunderbird
       name: '@deepseek-ai/dsh-mcp-client'
@@ -10,8 +8,11 @@
         transport: stdio
         command: '/absolute/path/to/thunderbird-mcp'
         env:
-          TB_MCP_PROFILE: full
-          TB_MCP_TOOLSETS: core,organize
+          TB_PROFILE: '/absolute/path/to/thunderbird/profile'
+          TB_ACCOUNT: account1
+          TB_MCP_PROFILE: read-only
+          TB_MCP_TOOLSETS: core
+          TB_MCP_TOOLS: 'list_accounts,imap_list_folders,search_live_email'
         toolCallTimeoutMs: 120000
         startupTimeoutMs: 30000
         failOnStartupError: false

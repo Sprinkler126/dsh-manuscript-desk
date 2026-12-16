@@ -62,5 +62,46 @@ const getText = getDef.output.render({}, got)[0].text
 assert(got.email_count === 3, 'ms_get counts manuscript + reviewer emails')
 assert(getText.includes('稿件往来（1）') && getText.includes('审稿意见'), 'ms_get renders reviewer email group')
 assert(!getText.includes('[object Object]'), 'ms_get renders reviewer names, not [object Object]')
+const {queueMail,pending,changeMail} = await import(new URL('mail.js',dir).href)
+const {syncThunderbird} = await import(new URL('thunderbird.js',dir).href)
+const id = 'MS-2026-009', other='MS.2'
+const folder = 'Journal.'+id
+const second = 'Journal/'+other
+const mailbox = (folder,...ids)=>({folder,emails:ids.map(message_id=>({message_id,from:'zhang@tsinghua.edu.cn',date:'2026-12-16'}))})
+const run = (folders,dry_run=false)=>sync.execute({folders,folder_prefix:'Journal',dry_run})
+await ops.writeManuscript(join(root,'Manuscripts',other+'.md'),{type:'manuscript',manuscript_id:other,status:'外审',emails:[],reviewers:[]},'# Other',true)
+const both=[mailbox(second,'<shared>','own'),mailbox(folder,'shared','new')]
+const preview=await run(both,true)
+assert(preview.queued===1 && preview.attached===2 && !(await pending(root)).length,'preview writes no queue entries')
+const multiple=await run(both)
+assert(multiple.queued===1 && multiple.attached===2 && (await pending(root)).length===1,'multi-folder conflict queued once')
+await queueMail(root,{action:'attach',manuscript_id:id,message_id:'shared'})
+const again=await run(both)
+const saved=(await ops.readManuscript(root,id)).meta
+assert(again.attached===0 && again.updated===0 && saved.emails.some(e=>e.id==='<shared>' && e.folder===folder),'manual grouping survives re-sync')
+assert(again.errors.some(e=>e.includes('shared')),'conflicting existing ownership visible')
+const cross=await changeMail(root,{manuscript_id:other,folder:'INBOX',message_id:'new'}).catch(e=>e)
+assert(cross.statusCode===400,'assistant cannot double-link to another manuscript')
+await changeMail(root,{manuscript_id:id,folder:'INBOX',message_id:'later'})
+const enrich=await run([mailbox(folder,'later')])
+assert(enrich.updated===1 && (await ops.readManuscript(root,id)).meta.reviewers[0].emails.some(e=>e.id==='<later>' && e.folder===folder),'INBOX link enriched from folder')
+const archive=await ops.readManuscript(root,id)
+archive.meta.rounds=[{number:'1',reviewers:archive.meta.reviewers,emails:archive.meta.emails}]
+Object.assign(archive.meta,{reviewers:[],emails:[],started:'2026-12-15'})
+await ops.writeManuscript(archive.file,archive.meta,archive.body)
+const older=mailbox(folder,'old')
+older.emails[0].date='2026-11-01'
+const history=await run([mailbox(folder,'later'),older])
+assert(!history.attached && history.errors.length===1 && history.skipped_dup===1,'archived and predating messages stay out of latest round')
+const headers=Array.from({length:120},(_,i)=>({uid:i,message_id:'uid'+i,date:'2026-12-'+(i<60?'15':'16')}))
+const paged=await syncThunderbird(async (name,a)=>{
+  if (name.endsWith('imap_list_folders')) return {folders:[folder,second]}
+  if (name.endsWith('list_accounts')) return {accounts:[{account_id:'account1',from_email:'me@example.invalid'}]}
+  if (name==='ms_sync_folders') return sync.execute(a)
+  if (a.folder===second) throw new Error('mailbox unavailable')
+  const filtered=headers.filter(m=>(!a.since || m.date>=a.since) && (!a.until || m.date<=a.until))
+  return {results:filtered.slice(0,100),matched:filtered.length,truncated:filtered.length>100}
+},'account1','Journal')
+assert(paged.attached===120 && paged.errors.length===1 && paged.errors[0].includes('unavailable'),'date partitions recover 120 messages despite another folder failure')
 console.log(ok ? 'ALL PASS' : 'FAILED')
 process.exitCode = ok ? 0 : 1

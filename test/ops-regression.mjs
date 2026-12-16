@@ -70,12 +70,15 @@ check('row.email_count includes reviewer emails', rows[0].email_count === baseEm
 check('row.reviewer_summary has name+status', rows[0].reviewer_summary?.[0]?.name === '王教授' && rows[0].reviewer_summary?.[0]?.status === '已回稿')
 check('row.reviewer_overdue = 0', rows[0].reviewer_overdue === 0)
 
-// 5. overdue reviewer flagged (due_date yesterday, status not 已回稿/已拒绝)
+// 5. A pending invitation is not an overdue accepted review.
 const meta4 = structuredClone(parsed3.meta)
 meta4.reviewers[0].status = '邀请中'
-meta4.reviewers[0].due_date = '2026-12-01'
+meta4.reviewers[0].due_date = '2000-01-01'
 meta4.reviewers.push({ name: '李研究员', affiliation: '', email: '', status: '已回稿', invited_date: '', due_date: '2026-12-01', emails: [] })
 await writeManuscript(parsed3.file, meta4, parsed3.body)
+check('pending invitation not counted as overdue review', (await listManuscripts(tmpRoot))[0].reviewer_overdue === 0)
+meta4.reviewers[0].status = '已接受'
+await writeManuscript(parsed3.file,meta4,parsed3.body)
 const rows2 = await listManuscripts(tmpRoot)
 check('overdue reviewer counted = 1', rows2[0].reviewer_overdue === 1)
 

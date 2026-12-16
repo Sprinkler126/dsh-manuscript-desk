@@ -8,6 +8,32 @@ English README: [README.md](README.md)
 
 **让其他 Agent 来部署？** 请按 [面向 Agent 的部署教程](docs/AGENT_DEPLOY.zh.md)（英文版：[AGENT_DEPLOY.md](docs/AGENT_DEPLOY.md)）逐步执行，包含安装、`mail_assistant`/Thunderbird 配置、DSH 自动化任务创建与验证。
 
+## 1.16 快速导航
+
+[新设备部署](docs/AGENT_DEPLOY.zh.md) · [Thunderbird 接入与验收](docs/THUNDERBIRD.md) · [项目结构和数据流](docs/ARCHITECTURE.md)
+
+今日待办按稿号聚合。每篇稿件只占一张卡，按最高优先级归入紧急处理、需要我操作、等待他人或即将到期。截止时间与回稿、待回稿、邀请中人数同卡显示。邮件待确认单独计数。
+
+## 编辑流程
+
+1. 新稿从初审开始。打开详情中的「轮次与决定」，选择送外审、退稿或小修。选择后核对阶段、期限和说明，再点确认。新阶段的截止日期留空会清除旧日期。
+2. 添加审稿人，登记邀请和截止日期。对方回复后点「接受邀请」或「拒绝邀请」。已接受者可以延期、退出或登记回稿。延期默认加七天，可改日期后保存。点「编辑」可更正误记状态，回稿后可补录推荐决定和意见。所有操作只更新本地记录。
+3. 意见不一致时可补邀。收齐后由编辑决定提交终审、返修或退稿。未收齐时提前结束外审会显示提醒。退修时可设置作者期限。
+4. 返修到达后点「登记作者回复」，先保存作者回复或修订稿引用，再选择重新外审或编辑复核。两条路径均归档上一轮，再进入新轮次。原审稿人需逐人复邀，不自动继承接受状态。点击 R1 历史查看上一轮记录。
+5. 终审可录用、退稿、退修或送回外审。结稿后停止待办并锁定审稿人编辑。阶段下拉框和拖动看板只用于更正阶段，不生成决定或新轮次。手动更正后请检查本轮决定是否也需修正。
+6. 快捷操作按默认阶段名匹配。改名后仍可通过顶部下拉框更正阶段，并在本轮记录里补录决定。
+7. 在「轮次与决定」选择 R1 等历史轮次，通过「编辑轮次」修改日期、归档阶段、目标人数、决定、回复和附件。通过「更正审稿人」修改审稿人资料、意见与推荐决定。可补录、移除历史审稿人，移除后邮件转入该轮稿件往来。更正会追加进度记录，不改变当前阶段。
+8. 当前与历史审稿人均在「已回稿」时显示推荐决定下拉框，可选录用、小修、大修、退稿或未填写。旧稿中的其他值保留为原记录。
+
+## 工作台使用说明
+
+- 「今日待办」按逾期、待处理和未来七天截止排序。邀请满五个自然日提醒，默认目标为两份意见。点待办进入稿件详情。
+- 点击「轮次与决定」右上角的「本轮设置」，设置目标人数并补充材料。附件只保存引用。
+- 「状态」勾选结稿阶段。旧设置首次按完整名称识别，拟录用保留在审。审稿统计仅覆盖各篇当前轮次，缺失起止日期的记录不计入均值。
+- 「邮件中心」处理新版整理任务通过 ms_queue_email 提交的线索，保存在稿件库 mail-review.json。已有定时任务需在插件中重新保存一次以更新提示词。旧 Markdown 报告不自动导入。确认和忽略只写本地文件。
+- 询问 DSH 今日待办、审稿意见共识、返修逐条回应或决定信草稿。由当前会话根据已录入文本生成，附件内容需另外提供。遵守期刊保密要求。
+- 旧稿无需批量转换，首次写入会补充审稿人标识。发现版本冲突时请重新打开详情再编辑。文件锁协调插件写入，外部编辑器不参与锁定。若进程异常中断，确认无写入进程后再处理残留的 .lock 文件。
+
 ## 功能
 
 - **审稿看板**：状态列撑满高度、各自独立滚动（各阶段稿件数量不一致也不会撑乱布局），支持拖动列边缘调整列宽并记住宽度（双击恢复自动宽度）、拖拽流转、按列排序和全局搜索。筛选区压缩为一行两块：左侧是标签/期刊筛选，右侧是暖色紧凑截止日期块（日期输入 +「已逾期 / 7天内 / 本月 / 审稿人逾期」快捷筛选，按钮上直接显示对应稿件数量）。卡片展示作者、期刊/类别、到期状态、标签、审稿人状态点和审稿逾期提示。
@@ -43,21 +69,9 @@ English README: [README.md](README.md)
 
 发布到 npm 后，可在 DSH 插件管理器中直接使用包名 `dsh-manuscript-desk` 安装。
 
-### 首次使用与示例数据
+### 示例与迁移
 
-默认稿件库位于用户主目录下的 `~/Manuscript Desk`，首次新建稿件时会自动创建。想直接看演示效果，可复制随包示例：
-
-```powershell
-# Windows PowerShell
-Copy-Item -Recurse "examples\Manuscript Desk" "$HOME\Manuscript Desk"
-```
-
-```sh
-# macOS / Linux
-cp -R "examples/Manuscript Desk" "$HOME/Manuscript Desk"
-```
-
-之后打开工作台即可看到示例稿件，或用「＋ 新建稿件」录入自己的稿件。
+首次建稿会创建稿件库。演示时把 examples/Manuscript Desk 复制到新的空目录，把 root 指向副本，避免与正式库混用。仓库根目录和稿件库目录需要分开。迁移前先备份，按[部署手册](docs/AGENT_DEPLOY.zh.md)迁移数据与任务。
 
 ## 配置项
 
@@ -94,31 +108,15 @@ DSH_MANUSCRIPT_DESK_ROOT="/data/manuscripts" DSH_MANUSCRIPT_DESK_ACCOUNT="accoun
         folder_prefix: Manuscripts
 ```
 
-## 可选：Thunderbird 邮件集成
+## Thunderbird 邮件联动
 
-为了保持安装便携，本包**不内置** Thunderbird MCP。已有 `thunderbird-mcp` 的用户可以在 DSH profile patch 中添加 MCP 客户端行，示例见 [`examples/cordis.thunderbird-mcp.example.yml`](examples/cordis.thunderbird-mcp.example.yml)：
+| 入口 | 需要配置 | 功能 |
+|---|---|---|
+| 同步邮件 | [宿主 MCP](examples/cordis.thunderbird-mcp.example.yml) | 按稿号匹配文件夹，读取邮件头，逐稿显示新增、更新、跳过、待确认和错误 |
+| 整理邮件 | [mail 预设与委派工具](examples/cordis.mail-assistant.example.yml) 和 schedule | 用 mail_assistant 扫描 INBOX，写本地报告 |
+| 邮件中心 | 稿件库 | 人工选择稿件和审稿人，确认或忽略 |
 
-```yaml
-- insert:
-    - id: mcp-thunderbird
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: thunderbird
-        transport: stdio
-        command: '/absolute/path/to/thunderbird-mcp'
-        env:
-          TB_MCP_PROFILE: full
-          TB_MCP_TOOLSETS: core,organize
-        toolCallTimeoutMs: 120000
-        startupTimeoutMs: 30000
-        failOnStartupError: false
-```
-
-同时把审稿工作台的 `account` 配置为 `mcp__thunderbird__list_accounts` 返回的账号 ID（单账号通常为 `account1`）。
-
-不配置时，看板、详情、稿件工具和 skill 仍可使用；点击「同步邮件」或自动创建 Thunderbird 文件夹时会提示 host 可见的 MCP 工具不可用。
-
-「整理邮件」走另一条链路：它需要标准会话中的 `mail_assistant` 工具，通常由独立作用域的 `mail` preset 加 `@deepseek-ai/dsh-tool-subagent` 提供。可直接修改配置示例 [`examples/cordis.mail-assistant.example.yml`](examples/cordis.mail-assistant.example.yml)。如果同时需要整理流程和确定性的「同步邮件」按钮，请把两个示例中的配置都配上。若 `mail_assistant` 不存在，整理会话会在报告中如实说明，不会猜测或伪造结果。
+这三项均不会移动或删除源邮件。默认示例只读。自动建文件夹需要额外配置。首次接入先读[配置步骤与验证用例](docs/THUNDERBIRD.md)。
 
 ## 邮件整理与 DSH 自动化任务
 
@@ -185,9 +183,11 @@ emails: []
 | `ms_list` | 列出稿件，可按状态或是否超期筛选 |
 | `ms_get` | 读取稿件、审稿人和分组邮件清单 |
 | `ms_update_status` | 更新状态/截止日期并追加进度记录 |
-| `ms_attach_email` | 按 Message-ID + 文件夹关联邮件 |
+| `ms_attach_email` | 按稿件库内的 Message-ID 关联邮件 |
 | `ms_detach_email` | 解除邮件关联 |
 | `ms_sync_folders` | 批量同步并归类稿件文件夹中的邮件 |
+
+其他工具包括 `ms_today`、`ms_check_reviewers`、`ms_history`、`ms_queue_email`，以及供当前会话汇总材料和拟稿的 `ms_review_summary`、`ms_compare_revision`、`ms_draft_decision`、`ms_draft_reminder`。
 
 内置 skill `manuscript-review-desk` 记录了状态流、邮件归类、保密提示和硬规则（禁止发信、禁止删信、录用/退稿需用户确认）。
 
@@ -202,38 +202,7 @@ emails: []
 
 ## 开发与测试
 
-```sh
-npm test           # 语法/冒烟、YAML 往返、邮件归类、UI 渲染树、HTTP 路由测试
-npm run pack:check # 检查 npm 包实际包含的文件
-```
-
-测试只使用临时目录和 `test/fixtures/` 中的示例数据，不会改动真实稿件库。
-
-目录结构：
-
-```text
-index.js       Host 插件入口：工具、面板路由、skill 注册
-ops.js         稿件库操作与 Markdown/YAML 读写
-mail-task.js   邮件整理提示词与自动化任务辅助逻辑
-tools.js       Agent 工具
-routes.js      工作台面板使用的 HTTP 路由
-client.js      Web 客户端面板（通过 DSH slots 使用 React）
-skill.md       内置审稿工作流 skill
-locale/        插件元数据（中/英）
-examples/      示例稿件库与可选 Thunderbird MCP patch
-test/          无依赖回归测试
-```
-
-## 发布到 GitHub / npm
-
-当前目录已整理成可直接作为 Git 仓库或 npm 包发布的形式：
-
-1. 按需在 `package.json` 中补充 `repository`、`homepage`、`bugs`、`author`。
-2. 运行 `npm test`。
-3. 运行 `npm publish`（打包时无 scope 的 `dsh-manuscript-desk` 在 npm 上可用，发布前请再确认）。
-4. 创建 GitHub 仓库并推送，按版本打 tag。
-
-请发布整理后的 `release/dsh-manuscript-desk` 目录，不要发布仍包含本机路径的开发副本。
+Node.js 20+，无需安装 npm 依赖。执行 `npm test` 和 `npm run pack:check`。后端由 routes.js 与 tools.js 共用 workflow.js、mail.js 和 ops.js，涉及邮件的外部调用集中在 thunderbird.js 和宿主路由。详见[模块说明](docs/ARCHITECTURE.md)。
 
 ## 许可证
 

@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.16.0
+
+- Group reminders into one prioritized card per manuscript, with a separate deadline and pending invitations.
+- Share a local mail association index across folder sync, manual confirmation and agent tools. Preserve archived rounds, flag ownership conflicts and report partial IMAP searches.
+- Document separate host MCP and INBOX assistant deployments, read-only examples and migration checks.
+
+## 1.15.1
+
+- Edit archived rounds and reviewer reports with revision checks and a progress entry. Select a standard recommendation while preserving legacy values.
+
+## 1.15.0
+
+- Added editorial stage actions, explicit confirmations and a round history selector.
+- Added reviewer shortcuts, re-invitations, extension dates, progress notes and separate invitation and review reminders.
+
+## 1.14.0
+
+- Added editorial tasks, reviewer targets, round history, confirmation queue, current-round metrics and DSH editorial tools.
+- Added revision checks, atomic file replacement, explicit closed stages and snapshot-based status migrations.
+- Preserved reviewer mail across edits and excluded archived messages from folder sync.
+
 ## 1.13.0
 
 - Merge the separate tag filter row, deadline filter row and urgency banner into one compact filter row with two blocks: tag/journal filters on the left and a smaller, warm-toned deadline block on the right.

@@ -13,3 +13,12 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: Verify packed plugin outside checkout
+        run: |
+          bundle=$(npm pack --silent)
+          tar -xzf "$bundle" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/package"
+          node -e "import('./index.js')"
+          node test/manifest-regression.mjs
+          node test/classify-test.mjs
+          node test/routes-regression.mjs

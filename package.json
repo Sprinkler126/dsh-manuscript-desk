@@ -1,6 +1,6 @@
 {
   "name": "dsh-manuscript-desk",
-  "version": "1.13.0",
+  "version": "1.16.0",
   "description": "Manuscript review workbench for DeepSeek Harness: Markdown vault, kanban board, reviewers, email sync/organization, DSH automation and agent tools.",
   "license": "MIT",
   "author": "Sprinkler126",
@@ -22,6 +22,10 @@
   "files": [
     "index.js",
     "ops.js",
+    "storage.js",
+    "workflow.js",
+    "thunderbird.js",
+    "mail.js",
     "mail-task.js",
     "tools.js",
     "routes.js",

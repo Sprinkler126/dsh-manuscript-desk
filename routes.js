@@ -1,3 +1,8 @@
+import { syncThunderbird } from './thunderbird.js'
+import { locked, conflict } from './storage.js'
+import { correctHistory, recommendations, editorialState, transition, overview, editReviewer, updateRound, check } from './workflow.js'
+import { pending,queueMail,changeMail } from './mail.js'
+import { join } from 'node:path'
 /**
  * Host-side HTTP API for the manuscript panel: /manuscript-desk/* JSON
  * routes over the shared ops module, mirroring the taskboard route style.
@@ -13,7 +18,7 @@ import {
   appendProgressLine,
   todayString,
   loadStatuses,
-  loadAllStatuses,
+  loadSettings, revision,
   saveSettings,
   deleteManuscript,
   loadEmailAutomation,
@@ -64,11 +69,6 @@ function parseJsonBody(raw) {
 }
 
 function normalizeId(v) { return String(v ?? '').trim() }
-function normalizeMessageId(v) {
-  const raw = normalizeId(v)
-  return raw === '' ? '' : (raw.startsWith('<') ? raw : `<${raw}>`)
-}
-
 /** Sanitize reviewer array from the panel; preserve nested emails when omitted. */
 function normalizeReviewersInput(raw, existing) {
   if (!Array.isArray(raw)) return null
@@ -79,15 +79,16 @@ function normalizeReviewersInput(raw, existing) {
     const name = normalizeId(r.name)
     const email = normalizeId(r.email)
     if (!name && !email) continue
-    const prev = existing.find(x => (name && x.name === name) || (email && x.email === email)) || existing[i]
+    const prev = existing.find(x => r.reviewer_id ? x.reviewer_id === r.reviewer_id :
+      email ? x.email === email : x.name === name)
     out.push({
-      name,
+      ...prev, name,
       affiliation: normalizeId(r.affiliation),
       email,
       status: normalizeId(r.status) || '邀请中',
       invited_date: normalizeId(r.invited_date),
       due_date: normalizeId(r.due_date),
-      emails: Array.isArray(r.emails) ? r.emails : (prev && Array.isArray(prev.emails) ? prev.emails : []),
+      emails: prev?.emails || [],
     })
   }
   return out
@@ -105,7 +106,13 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     return () => {}
   }
   const disposers = []
-  const reg = (route) => disposers.push(webServer.register(route))
+  const reg = route => disposers.push(webServer.register({
+    ...route,
+    async handler(req,res) {
+      try { return await route.handler(req,res) }
+      catch (e) { return sendErr(res,e.statusCode || 500,'request_failed',e.message) }
+    },
+  }))
   const getSchedule = access.getSchedule ?? (() => ctx.get?.('schedule'))
   const emailTaskMarkerValue = emailTaskMarker(root)
   const fallbackTimeZone = options.emailTimeZone || localTimeZone()
@@ -233,9 +240,10 @@ export function registerPanelRoutes(ctx, options, access = {}) {
       throw new Error(`工具不可用：${name}（请确认 thunderbird MCP 已连接）`)
     }
     const value = await def.execute(args, { signal: AbortSignal.timeout(180000) })
+    if (value?.isError) throw new Error(value.content?.find(b=>b.type==='text')?.text || name+' 执行失败')
     // MCP tools return { content: [{ type: 'text', text: <JSON> }], structuredContent? }
-    if (value && typeof value === 'object' && Array.isArray(value.content)) {
-      if (value.structuredContent !== undefined) return value.structuredContent
+    if (value?.structuredContent != null) return value.structuredContent
+    if (Array.isArray(value?.content)) {
       const tx = value.content.find(b => b && b.type === 'text')?.text
       if (typeof tx === 'string') {
         try { return JSON.parse(tx) } catch { return tx }
@@ -244,20 +252,29 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     return value
   }
 
+  reg({
+    kind: 'exact', path: ROUTE_PREFIX + '/mail-review',
+    async handler(req,res) {
+      if (req.method !== 'POST') return sendErr(res,405,'method_not_allowed','POST only')
+      try { sendOk(res, await queueMail(root, parseJsonBody(await readBody(req)))) }
+      catch (e) { sendErr(res,e.statusCode || 500,'mail_failed',e.message) }
+    },
+  })
+
   // GET /manuscript-desk/board — full board snapshot (columns + rows).
   reg({
     kind: 'exact',
     path: `${ROUTE_PREFIX}/board`,
     handler: async (_req, res) => {
       const rows = await listManuscripts(root)
-      const configured = await loadStatuses(root)
+      const { statuses: configured, closed } = await loadSettings(root)
       const extras = [...new Set(rows.map(r => r.status).filter(s => s && !configured.includes(s)))]
       const statuses = [...configured, ...extras]
       const columns = statuses.map(status => ({
         status,
         manuscripts: rows.filter(r => r.status === status),
       }))
-      sendOk(res, { columns, rows, today: todayString(), statuses })
+      sendOk(res, { columns, rows, today: todayString(), statuses, closed, ...overview(rows), pending: await pending(root) })
     },
   })
 
@@ -267,7 +284,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
     path: `${ROUTE_PREFIX}/settings`,
     handler: async (req, res) => {
       if (req.method === 'GET') {
-        return sendOk(res, { statuses: await loadStatuses(root) })
+        return sendOk(res, await loadSettings(root))
       }
       if (req.method !== 'POST') return sendErr(res, 405, 'method_not_allowed', 'GET or POST only')
       try {
@@ -297,20 +314,48 @@ export function registerPanelRoutes(ctx, options, access = {}) {
           }
           migrationMap.set(from, to)
         }
-        const migrateStatus = async (from, to, label) => {
-          const rows = await listManuscripts(root)
-          for (const row of rows) {
-            if (row.status !== from) continue
-            try {
-              const { meta, body, file } = await readManuscript(root, row.id)
-              meta.status = to
-              await writeManuscript(file, meta, appendProgressLine(body, `${todayString()} · ${label}：${from} → ${to}`))
-            } catch { /* skip unreadable */ }
-          }
+        for (const { from, to } of renames) {
+          check(statuses.includes(to), '重命名目标无效')
+          migrationMap.set(from,to)
         }
-        for (const rename of renames) await migrateStatus(rename.from, rename.to, '状态重命名')
-        for (const [from, to] of migrationMap) await migrateStatus(from, to, '删除状态迁移')
-        await saveSettings(root, { statuses })
+        await locked(join(root,'settings.json'), async () => {
+          const old = await loadSettings(root)
+          if (a.revision && a.revision !== old.revision) throw conflict()
+          const closed = a.closed ?? old.closed.map(s => renames.find(r => r.from === s)?.to || s).filter(s => statuses.includes(s))
+          check(Array.isArray(closed) && closed.every(s => statuses.includes(s)), '结稿状态无效')
+          const rows = await listManuscripts(root)
+          const changes = []
+          for (const row of rows) {
+            const to = migrationMap.get(row.status)
+            if (!to) {
+              check(!old.statuses.includes(row.status) || statuses.includes(row.status), '请为已有稿件选择迁移目标')
+              continue
+            }
+            const ms = await readManuscript(root,row.id)
+            if (revision(ms.meta) !== row.revision) throw conflict()
+            changes.push({ ...ms, to, from: row.status })
+          }
+          const done = []
+          try {
+            for (const ms of changes) {
+              const label = renames.some(r => r.from === ms.from) ? '状态重命名' : '删除状态迁移'
+              ms.meta.status = ms.to
+              await writeManuscript(ms.file, ms.meta, appendProgressLine(ms.body,
+                todayString()+' · '+label+'：'+ms.from+' → '+ms.to))
+              done.push(ms)
+            }
+            await saveSettings(root, { statuses, closed })
+          } catch (e) {
+            const failed = []
+            for (const ms of done) {
+              ms.meta.status = ms.from
+              try { await writeManuscript(ms.file,ms.meta,ms.body) }
+              catch (err) { failed.push(ms.file+' '+err.message) }
+            }
+            if (failed.length) throw new Error(e.message+'；回滚失败：'+failed.join('、'))
+            throw e
+          }
+        })
         return sendOk(res, { statuses })
       } catch (error) {
         const status = error?.statusCode ?? 500
@@ -437,6 +482,9 @@ export function registerPanelRoutes(ctx, options, access = {}) {
       try {
         const { meta, body } = await readManuscript(root, decodeURIComponent(id))
         sendOk(res, {
+          recommendations, editorial: editorialState(meta,await loadSettings(root)),
+          revision: revision(meta), rounds: meta.rounds || [], target: meta.target || '2',
+          response: meta.response || '', decision: meta.decision || '', attachments: meta.attachments || '',
           manuscript_id: meta.manuscript_id || decodeURIComponent(id),
           title: meta.title || '',
           authors: meta.authors || '',
@@ -450,8 +498,8 @@ export function registerPanelRoutes(ctx, options, access = {}) {
           body,
           body_preview: body.split('\n').slice(0, 40).join('\n'),
         })
-      } catch {
-        return sendErr(res, 404, 'not_found', `manuscript ${id} not found`)
+      } catch (e) {
+        return sendErr(res, e.code === 'ENOENT' ? 404 : e.statusCode || 500, 'read_failed', e.message)
       }
     },
   })
@@ -471,8 +519,21 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const a = parseJsonBody(raw)
         const { meta, body, file } = await readManuscript(root, decodeURIComponent(id))
         const oldStatus = meta.status
-        const statuses = await loadAllStatuses(root)
-        let changed = false
+        if (a.revision && a.revision !== revision(meta)) throw conflict()
+        const settings = await loadSettings(root)
+        const statuses = settings.statuses
+        let event = ''
+        if (a.history) {
+          check(a.revision && Object.keys(a).every(k => ['revision','history'].includes(k)), '历史更正需要单独提交并校验版本')
+          event = correctHistory(meta,a.history)
+        }
+        if (a.flow) {
+          check(a.revision && Object.keys(a).every(k=>['revision','flow'].includes(k)),'阶段操作需要独立提交并校验版本')
+          event = transition(meta,a.flow,settings)
+        }
+        if (a.reviewer || a.reviewers || a.nextRound || a.round) check(!settings.closed.includes(oldStatus),'请先重新打开已结稿的稿件')
+        if (a.status && a.status !== oldStatus) check(statuses.includes(a.status), '状态无效')
+        let changed = !!event
         let reviewersChanged = false
         if (typeof a.status === 'string' && statuses.includes(a.status)) {
           if (meta.status !== a.status) { meta.status = a.status; changed = true }
@@ -496,9 +557,22 @@ export function registerPanelRoutes(ctx, options, access = {}) {
           const v = a.category.trim()
           if ((meta.category || '') !== v) { meta.category = v; changed = true }
         }
+        if (a.reviewer) {
+          event = editReviewer(meta,a.reviewer)
+          changed = reviewersChanged = true
+        }
+        const roundNote = a.round || a.nextRound ? updateRound(meta,a) : ''
+        if (roundNote) changed = true
         if (Array.isArray(a.reviewers)) {
           const next = normalizeReviewersInput(a.reviewers, Array.isArray(meta.reviewers) ? meta.reviewers : [])
-          if (next) { meta.reviewers = next; reviewersChanged = true; changed = true }
+          if (next) {
+            const kept = new Set(next.map(r => r.reviewer_id))
+            for (const r of meta.reviewers) {
+              if (!kept.has(r.reviewer_id)) meta.emails.push(...r.emails)
+            }
+            meta.reviewers = next
+            reviewersChanged = changed = true
+          }
         }
         if (a.tags !== undefined) {
           const tags = Array.isArray(a.tags)
@@ -515,7 +589,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         }
         const note = normalizeId(a.note)
         if (!changed && !note) return sendErr(res, 400, 'bad_request', '没有可更新的字段（status / due / tags / reviewers / note 至少提供一个）')
-        const line = note || (meta.status !== oldStatus
+        const line = event || roundNote || note || (meta.status !== oldStatus
           ? `状态更新：${oldStatus} → ${meta.status}`
           : (reviewersChanged
               ? `审稿人更新：${(meta.reviewers ?? []).map(r => r.name || r.email).join('、') || '—'}`
@@ -570,7 +644,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         try {
           await readManuscript(root, id)
           return sendErr(res, 409, 'already_exists', `稿件 ${id} 已存在`)
-        } catch { /* not found: ok */ }
+        } catch (e) { if (e.code !== 'ENOENT') throw e }
 
         const statuses = await loadStatuses(root)
         const created = await callTool('ms_new', {
@@ -590,8 +664,9 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         let folderCreated = false
         let folderWarning = null
         try {
-          await callTool('mcp__thunderbird__create_folder', { name: folderName, account: options.account || 'account1' })
-          folderCreated = true
+          const createdFolder = await callTool('mcp__thunderbird__create_folder', { name: folderName, account: options.account || 'account1' })
+          if (typeof createdFolder?.created !== 'boolean') throw new Error('Thunderbird 未确认创建结果')
+          folderCreated = createdFolder.created
         } catch (e) {
           folderWarning = `Thunderbird 文件夹 ${folderName} 创建失败：${e instanceof Error ? e.message : String(e)}`
         }
@@ -599,7 +674,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         return sendOk(res, {
           manuscript_id: id,
           file: created?.file,
-          folder: folderName,
+          folder: folderCreated || folderWarning ? folderName : null,
           folder_created: folderCreated,
           warning: folderWarning,
         })
@@ -617,27 +692,9 @@ export function registerPanelRoutes(ctx, options, access = {}) {
       if (req.method !== 'POST') return sendErr(res, 405, 'method_not_allowed', 'POST only')
       try {
         const a = parseJsonBody(await readBody(req))
-        const id = normalizeId(a.manuscript_id)
-        const mid = normalizeMessageId(a.message_id)
-        const folder = normalizeId(a.folder)
-        if (!id || !mid || !folder) return sendErr(res, 400, 'bad_request', 'manuscript_id, message_id, folder required')
-        const { meta, body, file } = await readManuscript(root, id)
-        if (!Array.isArray(meta.emails)) meta.emails = []
-        const dup = meta.emails.some(e => (e.id || '') === mid && (e.folder || '') === folder)
-        if (!dup) {
-          meta.emails.push({
-            id: mid,
-            folder,
-            subject: normalizeId(a.subject),
-            date: normalizeId(a.date) || todayString(),
-            direction: a.direction === 'outbound' ? 'outbound' : 'inbound',
-          })
-          const subject = normalizeId(a.subject) || mid
-          await writeManuscript(file, meta, appendProgressLine(body, `${todayString()} · 关联邮件：${subject}`))
-        }
-        return sendOk(res, { manuscript_id: id, email_count: meta.emails.length })
+        return sendOk(res, await changeMail(root,a,false))
       } catch (error) {
-        return sendErr(res, 404, 'attach_failed', error instanceof Error ? error.message : String(error))
+        return sendErr(res, error.statusCode || (error.code === 'ENOENT' ? 404 : 500), 'attach_failed', error instanceof Error ? error.message : String(error))
       }
     },
   })
@@ -650,19 +707,9 @@ export function registerPanelRoutes(ctx, options, access = {}) {
       if (req.method !== 'POST') return sendErr(res, 405, 'method_not_allowed', 'POST only')
       try {
         const a = parseJsonBody(await readBody(req))
-        const id = normalizeId(a.manuscript_id)
-        const mid = normalizeMessageId(a.message_id)
-        const { meta, body, file } = await readManuscript(root, id)
-        if (!Array.isArray(meta.emails)) meta.emails = []
-        const before = meta.emails.length
-        meta.emails = meta.emails.filter(e => (e.id || '') !== mid)
-        const removed = meta.emails.length < before
-        if (removed) {
-          await writeManuscript(file, meta, appendProgressLine(body, `${todayString()} · 移除邮件关联：${mid}`))
-        }
-        return sendOk(res, { manuscript_id: id, removed, email_count: meta.emails.length })
+        return sendOk(res, await changeMail(root,a,true))
       } catch (error) {
-        return sendErr(res, 404, 'detach_failed', error instanceof Error ? error.message : String(error))
+        return sendErr(res, error.statusCode || (error.code === 'ENOENT' ? 404 : 500), 'detach_failed', error instanceof Error ? error.message : String(error))
       }
     },
   })
@@ -678,57 +725,7 @@ export function registerPanelRoutes(ctx, options, access = {}) {
         const account = normalizeId(a.account) || options.account || 'account1'
         const prefix = normalizeId(a.folder_prefix) || options.folderPrefix || 'Manuscripts'
 
-        const listResp = await callTool('mcp__thunderbird__imap_list_folders', { account })
-        const allFolders = Array.isArray(listResp?.folders)
-          ? listResp.folders.map(f => (typeof f === 'string' ? f : f?.folder)).filter(Boolean)
-          : []
-        const targetFolders = allFolders.filter(f => f.startsWith(`${prefix}.`) || f.startsWith(`${prefix}/`))
-
-        // Best-effort own-address lookup to tag outbound mail.
-        let own = []
-        try {
-          const accs = await callTool('mcp__thunderbird__list_accounts', {})
-          const acc = Array.isArray(accs?.accounts) ? accs.accounts.find(x => x.account_id === account) : null
-          if (acc) {
-            own = [acc.from_email, ...(Array.isArray(acc.aliases) ? acc.aliases : [])]
-              .filter(Boolean).map(s => String(s).toLowerCase())
-          }
-        } catch { /* optional */ }
-
-        const folderEntries = []
-        const errors = []
-        for (const folder of targetFolders) {
-          try {
-            const sr = await callTool('mcp__thunderbird__search_live_email', { account, folder, limit: 100 })
-            const results = Array.isArray(sr?.results) ? sr.results : []
-            folderEntries.push({
-              folder,
-              emails: results.map(r => ({
-                message_id: r.message_id,
-                subject: r.subject,
-                date: r.date,
-                direction: own.some(addr => String(r.from || '').toLowerCase().includes(addr)) ? 'outbound' : 'inbound',
-                from: r.from || '',
-                to: r.to || '',
-                cc: r.cc || '',
-              })),
-            })
-          } catch (e) {
-            errors.push(`搜索 ${folder} 失败：${e instanceof Error ? e.message : String(e)}`)
-          }
-        }
-
-        const tools = getTools()
-        const syncDef = tools?.get?.('ms_sync_folders')
-        if (!syncDef || typeof syncDef.execute !== 'function') {
-          return sendErr(res, 500, 'sync_unavailable', 'ms_sync_folders 工具不可用')
-        }
-        const result = await syncDef.execute({ folders: folderEntries }, { signal: AbortSignal.timeout(60000) })
-        return sendOk(res, {
-          ...result,
-          errors: [...(Array.isArray(result?.errors) ? result.errors : []), ...errors],
-          folders: targetFolders,
-        })
+        return sendOk(res, await syncThunderbird(callTool,account,prefix))
       } catch (error) {
         return sendErr(res, 500, 'sync_failed', error instanceof Error ? error.message : String(error))
       }

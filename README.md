@@ -6,6 +6,12 @@
 
 **Deploying with an AI agent?** Follow the step-by-step [Agent deployment playbook](docs/AGENT_DEPLOY.md) (also available in [中文](docs/AGENT_DEPLOY.zh.md)); it covers installation, `mail_assistant`/Thunderbird setup, DSH Automation scheduling and verification.
 
+## Version 1.16
+
+[Deployment](docs/AGENT_DEPLOY.md) · [Thunderbird setup (中文)](docs/THUNDERBIRD.md) · [Architecture (中文)](docs/ARCHITECTURE.md)
+
+Today's tasks and ms_today share one card per manuscript, sorted by priority then due date. The invitation gap accounts for pending invitations. The workbench also supports independent review rounds, historical corrections, reviewer recommendations, editorial decisions and a manual email queue. These records stay in the vault.
+
 ## Features
 
 - **Review board** — full-height status columns with independent scrolling (so uneven manuscript counts stay contained), drag-to-resize column widths persisted in browser storage (double-click a handle to reset to auto-fit), drag-and-drop status changes, per-column sorting and global search. The compact filter row has two blocks: tag/journal chips on the left and an amber-tinted deadline block on the right with date inputs and `已逾期 / 7天内 / 本月 / 审稿人逾期` chips. Deadline chips show the relevant manuscript counts and apply the corresponding filter. Cards show authors, venue/category, due-date state, tags, reviewer dots and reviewer-overdue badges.
@@ -41,19 +47,9 @@ If your DSH agent has the `plugin_manager` tool, the same local directory can be
 
 When a published npm package is available, install it through DSH's plugin manager using the package spec `dsh-manuscript-desk` instead of a directory.
 
-### First run and demo data
+### First run
 
-The default vault is `~/Manuscript Desk` (the user's home directory). It is created on demand when you create the first manuscript. To start with a populated demo, copy the bundled example:
-
-```sh
-# macOS / Linux
-cp -R "examples/Manuscript Desk" "$HOME/Manuscript Desk"
-
-# PowerShell
-Copy-Item -Recurse "examples\Manuscript Desk" "$HOME\Manuscript Desk"
-```
-
-Then open the workbench and use **＋ 新建稿件** to add a manuscript, or inspect the sample board.
+The vault is created on demand. To try the demo, copy examples/Manuscript Desk to a new empty directory outside the repository and set root to that copy. Keep live data separate. See the [deployment playbook](docs/AGENT_DEPLOY.md) before migrating.
 
 ## Configuration
 
@@ -90,31 +86,11 @@ The plugin row in `cordis.patch.yml` also accepts explicit config:
         folder_prefix: Manuscripts
 ```
 
-## Optional Thunderbird email integration
+## Optional Thunderbird integration
 
-Thunderbird MCP is deliberately **not** bundled, so the base install stays portable. If you already run `thunderbird-mcp`, add an MCP client row to your DSH profile patch. An example is included at [`examples/cordis.thunderbird-mcp.example.yml`](examples/cordis.thunderbird-mcp.example.yml):
+The [host MCP row](examples/cordis.thunderbird-mcp.example.yml) enables **同步邮件**. Each folder named Manuscripts.ID or Manuscripts/ID maps to a manuscript. The plugin groups by Message-ID and exact reviewer addresses, preserves existing decisions and lists partial failures by manuscript. No remote deletions propagate. A new message appearing under multiple manuscripts goes to **邮件中心** for confirmation. The default read-only example cannot create IMAP folders.
 
-```yaml
-- insert:
-    - id: mcp-thunderbird
-      name: '@deepseek-ai/dsh-mcp-client'
-      config:
-        serverName: thunderbird
-        transport: stdio
-        command: '/absolute/path/to/thunderbird-mcp'
-        env:
-          TB_MCP_PROFILE: full
-          TB_MCP_TOOLSETS: core,organize
-        toolCallTimeoutMs: 120000
-        startupTimeoutMs: 30000
-        failOnStartupError: false
-```
-
-Set `account` in the manuscript desk config to the account id reported by `mcp__thunderbird__list_accounts` (often `account1` for a single-account profile).
-
-Without this row, manuscript management, the board, agent tools and the skill still work. The **同步邮件** button and automatic Thunderbird folder creation will report an error until host-visible MCP tools are available.
-
-The **整理邮件** workflow uses a different path: it needs the `mail_assistant` tool in standard sessions, normally supplied by a scoped `mail` preset plus `@deepseek-ai/dsh-tool-subagent`. A ready-to-adapt profile example is [`examples/cordis.mail-assistant.example.yml`](examples/cordis.mail-assistant.example.yml). If you need both the organizer and the deterministic **同步邮件** button, configure both example rows. If `mail_assistant` is absent, the organizer writes that limitation into its report instead of guessing.
+The separate [mail preset](examples/cordis.mail-assistant.example.yml) and schedule service enable **整理邮件**, which scans INBOX only. See the [deployment playbook](docs/AGENT_DEPLOY.md) for account configuration and checks.
 
 ## Email organization and DSH Automation
 
@@ -181,11 +157,13 @@ emails: []
 | `ms_list` | List manuscripts; filter by status or overdue |
 | `ms_get` | Read one manuscript with reviewers and grouped email lists |
 | `ms_update_status` | Change status/due date and append a progress entry |
-| `ms_attach_email` | Associate an email by Message-ID + folder |
+| `ms_attach_email` | Associate an email by Message-ID within the vault |
 | `ms_detach_email` | Remove an email association |
 | `ms_sync_folders` | Batch import and classify emails from manuscript folders |
 
 The bundled skill `manuscript-review-desk` documents the status workflow, email classification, confidentiality rules, and hard safety rules (no sending mail, no deleting mail, confirm final decisions such as acceptance/rejection).
+
+Additional tools include ms_today, ms_check_reviewers, ms_history and ms_queue_email. The active session uses ms_review_summary, ms_compare_revision, ms_draft_decision and ms_draft_reminder to gather evidence for summaries or drafts.
 
 ## Security and privacy
 
@@ -198,38 +176,7 @@ The bundled skill `manuscript-review-desk` documents the status workflow, email 
 
 ## Development and tests
 
-```sh
-npm test           # syntax/smoke tests, YAML round-trip, classification, UI tree, routes
-npm run pack:check # inspect files included in the npm tarball
-```
-
-The test suite uses temporary vaults and fixtures in `test/`; it does not touch a real manuscript vault.
-
-Project layout:
-
-```text
-index.js       Host plugin entry: tools, panel routes, skill registration
-ops.js         Vault operations and Markdown/YAML handling
-mail-task.js   Prompt/helpers for email organization and Automation tasks
-tools.js       Model-facing manuscript tools
-routes.js      HTTP routes used by the workbench panel
-client.js      Web client panel (React via DSH slots)
-skill.md       Bundled review workflow skill
-locale/        Plugin metadata (en, zh)
-examples/      Demo vault and optional Thunderbird MCP patch
-test/          Dependency-free regression tests
-```
-
-## Publishing to GitHub and npm
-
-This directory is ready to become a repository or npm package:
-
-1. Optionally fill in `repository`, `homepage`, `bugs`, and `author` in `package.json`.
-2. Run `npm test`.
-3. Publish with `npm publish` (the unscoped name `dsh-manuscript-desk` was available at packaging time; check the registry before publishing).
-4. Create a GitHub repository, push the contents, and tag the release.
-
-Do not publish the linked development copy that contains machine-specific paths; publish this `release/dsh-manuscript-desk` directory.
+Run `npm test` and `npm run pack:check` with Node.js 20+. No package install is needed. The panel in client.js calls routes.js. Agent tools in tools.js and the panel share workflow.js, mail.js and ops.js. thunderbird.js handles host IMAP queries. mail-task.js builds the session prompt. Tests use temporary vaults and simulated mail.
 
 ## License
 

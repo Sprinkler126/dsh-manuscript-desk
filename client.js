@@ -30,6 +30,88 @@ window.__ModuleLoader__.load({
       el.textContent = `
 /* === dsh-manuscript-desk v3 === */
 *{box-sizing:border-box}
+.msd-tabs,.msd-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.msd-tabs{padding:5px 16px;border-bottom:1px solid #8883}
+.msd-tabs button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;border-bottom:2px solid transparent;padding:7px}
+.msd-tabs button[aria-pressed=true]{font-weight:600;border-color:#4985cf}
+.msd-tabs button:hover,.msd-task:hover{background:#4985cf12}
+.msd-work{overflow:auto;min-height:0;flex:1;padding:8px clamp(14px,4vw,48px) 32px;font-variant-numeric:tabular-nums}
+.msd-line{padding:14px 0;line-height:1.65;overflow-wrap:anywhere;border:0;border-bottom:1px solid #8883}
+.msd-line summary{cursor:pointer;font-weight:600}
+.msd-actions{margin-top:8px}
+.msd-actions select.msd-input{flex:1 1 160px;min-width:0;width:auto;max-width:min(100%,320px)}
+.msd-task-group{max-width:1120px;margin:20px 0}
+.msd-task-group h4{margin:0 0 8px}
+.msd-task{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:center;gap:16px;text-align:left;width:100%;font:inherit;line-height:1.65;background:rgba(128,128,128,.045);border:1px solid #8884;border-radius:9px;padding:13px 16px;margin:8px 0;color:inherit;cursor:pointer;overflow-wrap:anywhere}
+.msd-task small,.msd-task strong{display:block}
+.msd-task small{font-size:12px;color:var(--dsw-alias-label-secondary,inherit);opacity:.82}
+.msd-task strong{font-size:14px}
+.msd-task-end{text-align:right;font-variant-numeric:tabular-nums}
+.msd-task[data-rank="0"]{border-left:3px solid #e0684e}
+.msd-task[data-rank="1"]{border-left:3px solid #5488dc}
+.msd-pair{display:flex;justify-content:space-between;max-width:680px}
+@media(max-width:640px){.msd-task{grid-template-columns:1fr;gap:6px}.msd-task-end{display:flex;gap:10px;text-align:left}}
+.msd-modal .msd-modal-tabs{overflow-x:auto;white-space:nowrap}
+@media(max-width:520px){
+  .msd-modal .msd-modal-tabs{padding-inline:8px;gap:0}
+  .msd-modal .msd-modal-tabs .msd-tab{padding-inline:6px;font-size:12px}
+  .msd-modal-tabs .msd-tab-count{display:none}
+}
+.msd-rv-actions:empty{display:none}
+.msd-rv-card .msd-review-text{padding:10px 14px 0;margin:0;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
+.msd-flow{overflow-wrap:anywhere}
+.msd-flow p,.msd-flow .msd-line{white-space:pre-wrap;line-height:1.6;margin:8px 0}
+.msd-flow summary{cursor:pointer;margin:14px 0 4px}
+.msd-flow{container-type:inline-size;--muted:#526175;--accent:#245caa;--line:rgba(83,106,136,.2);--paper:rgba(255,255,255,.78);--tint:rgba(63,124,218,.08)}
+body[data-ds-dark-theme] .msd-flow{--muted:#b3bfd1;--accent:#a5c8ff;--line:#ffffff1a;--paper:#2c3039;--tint:#709fff16}
+.msd-flow .msd-history-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.msd-flow .msd-history-head>strong{font-size:14px}
+.msd-flow>.msd-progress-row{margin-top:14px;padding:12px 14px;background:var(--tint);border-radius:8px;gap:8px 12px}
+.msd-flow>.msd-progress-row progress{flex:1 1 80px;max-width:180px}
+.msd-flow .msd-btn[aria-expanded=true]{background:var(--tint);border-color:var(--accent);color:var(--accent)}
+.msd-flow .msd-right{margin-inline-start:auto}
+.msd-flow .msd-history-top{padding:14px 16px;background:var(--tint);border-radius:9px;margin:14px 0}
+.msd-flow .msd-verdict{display:block;font-size:17px;line-height:1.5;margin:3px 0}
+.msd-flow .msd-caption,.msd-flow .msd-dates,.msd-flow .msd-facts dt{font-size:12px;color:var(--muted)}
+.msd-flow .msd-count{font-size:16px;color:var(--accent);font-variant-numeric:tabular-nums}
+.msd-flow .msd-dates{display:flex;gap:4px 20px;flex-wrap:wrap;font-variant-numeric:tabular-nums;margin-top:8px}
+.msd-flow .msd-dates span{white-space:nowrap}
+.msd-flow .msd-facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;line-height:1.7;padding:0 4px;margin:0 0 14px}
+.msd-flow .msd-facts dd{margin:0;white-space:pre-wrap;min-width:0}
+.msd-flow .msd-history-list{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.msd-flow .msd-report{padding:12px 15px;background:var(--paper);border:1px solid var(--line);border-radius:9px;margin:10px 0}
+.msd-flow .msd-report-text{line-height:1.75;white-space:pre-wrap;margin-top:10px}
+.msd-flow .msd-recommend{font-size:12px;font-weight:600;color:var(--accent)}
+.msd-flow .msd-recommend[data-v="大修"]{color:#94530b}
+body[data-ds-dark-theme] .msd-flow .msd-recommend[data-v="大修"]{color:#ffc57e}
+.msd-flow .msd-thread summary{color:var(--accent);font-size:12px;margin:10px 0 0}
+.msd-flow .msd-thread[open] summary{margin-bottom:8px}
+.msd-flow .msd-thread .msd-email-row{flex-wrap:wrap}
+.msd-flow .msd-thread .msd-email-subj{flex-basis:160px;white-space:normal}
+.msd-flow .msd-settings{margin:12px 0;padding:12px;background:var(--paper);border:1px solid var(--line);border-radius:9px}
+.msd-flow .msd-settings textarea{min-height:68px;resize:vertical}
+.msd-flow .msd-settings .msd-form-grid{align-items:start}
+.msd-flow .msd-settings label{margin:0}
+.msd-flow .msd-settings label:nth-child(n+3){grid-column:1/-1}
+.msd-flow .msd-form-grid>*{min-width:0}
+.msd-flow .msd-input{min-width:0}
+@container(max-width:480px){.msd-flow .msd-form-grid{grid-template-columns:1fr}.msd-flow .msd-facts{grid-template-columns:1fr;gap:4px}.msd-flow .msd-round-tabs{order:3;width:100%}.msd-flow .msd-report{padding:10px}}
+.msd-flow label{display:block;margin:10px 0}
+.msd-flow .msd-input{display:block;width:100%;margin-top:5px;box-sizing:border-box}
+.msd-flow-confirm{padding:12px;margin-top:10px;border-left:3px solid #5488dc;background:#5488dc10}
+.msd-progress-row,.msd-round-tabs,.msd-rv-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.msd-progress-row progress{accent-color:#4385dc;width:90px;height:9px}
+.msd-flow button[aria-pressed=true]{background:#477bd425;border-color:#588bd9}
+.msd-rv-actions{padding:8px 14px}
+.msd-rv-actions strong{color:#b54b16}
+body[data-ds-dark-theme] .msd-rv-actions strong{color:#ffbd7e}
+.msd-modal .msd-rv-head,.msd-modal .msd-sec-head-row{flex-wrap:wrap}
+.msd-modal .msd-errbar{position:sticky;top:0;z-index:2}
+body[data-ds-dark-theme] .msd-modal .msd-rv-status[data-s="已回稿"]{color:#80e3ab}
+body[data-ds-dark-theme] .msd-modal .msd-rv-status[data-s="已接受"]{color:#96c4ff}
+body[data-ds-dark-theme] .msd-modal .msd-rv-status[data-s="已拒绝"]{color:#ff9b97}
+body[data-ds-dark-theme] .msd-modal .msd-rv-status[data-s="逾期"]{color:#ffbc72}
+body[data-ds-dark-theme] .msd-modal :is(.msd-rv-status[data-s="邀请中"],.msd-rv-dates,.msd-rv-empty,.msd-fl,.msd-tab:not(.active),.msd-rv-affil){color:#bdc3d1}
 .msd-root{display:flex;flex-direction:column;height:100%;width:100%;max-width:100%;min-width:0;overflow:hidden;font-size:13px;color:var(--dsw-alias-label-primary,inherit);font-family:inherit}
 
 /* toolbar */
@@ -351,7 +433,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
     async function reload() {
       try {
         const d = await apiGet('/board')
-        store.set({ loading: false, error: null, columns: d.columns || [], rows: d.rows || [], today: d.today || '', statuses: d.statuses || [] })
+        store.set({ ...d, loading: false, error: null, columns: d.columns || [], rows: d.rows || [], today: d.today || '', statuses: d.statuses || [] })
       } catch (e) {
         store.set({ loading: false, error: e.message, columns: [], rows: [], today: '', statuses: [] })
       }
@@ -403,7 +485,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
     }
     function nextSort(cur) { const i = SORT_KEYS.indexOf(cur); return SORT_KEYS[(i + 1) % SORT_KEYS.length] }
 
-    function isClosedStatus(status) { return /录用|退稿|拒稿|结题|归档/.test(String(status || '')) }
+    function isClosedStatus(status) { return (store.get().closed || ['录用','退稿']).includes(status) }
 
     function matchAll(m, q, filters) {
       const lq = (q || '').toLowerCase()
@@ -446,8 +528,8 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
     // ── ManuscriptCard ─────────────────────────────────────────────────────
     function ManuscriptCard({ m, today, activeFilters, onSelect, onDragStart }) {
-      const isOv = m.due && m.due < today
-      const isToday = m.due && m.due === today
+      const isOv = !m.closed && m.due && m.due < today
+      const isToday = !m.closed && m.due && m.due === today
       const reviewers = m.reviewer_summary || []
       const venue = [m.journal, m.category].filter(v => v !== null && v !== undefined && v !== '').map(String).join(' · ')
       return h('div', {
@@ -470,9 +552,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           'data-today': isToday ? '1' : '0',
         },
           isOv ? `⚠ ${m.due}` : isToday ? '⏰ 今天截止' : `📅 ${m.due}`),
+        m.target && h('div',{className:'msd-progress-row',style:{fontSize:12,marginTop:6}},'R'+m.round+' · 回稿 '+m.reports+'/'+m.target+' · 待回稿 '+(m.committed-m.reports)+' · 邀请中 '+(reviewers.length-m.committed-m.refused)),
         h('div', { className: 'msd-card-foot' },
           ...(m.tags || []).filter(t => t !== 'manuscript').slice(0, 3).map(t =>
             h('span', { key: String(t), className: `msd-tag${activeFilters.includes(String(t).toLowerCase()) ? ' active' : ''}` }, String(t))),
+
           (m.reviewer_overdue ?? 0) > 0 && h('span', {
             className: 'msd-card-rv-ov',
             title: `${m.reviewer_overdue} 位审稿人逾期`,
@@ -484,10 +568,12 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
     }
 
     // ── Reviewer form / meta form / new manuscript modal ────────────────────
-    const RV_STATUS_LIST = ['邀请中', '已接受', '已拒绝', '已回稿', '逾期']
+    const RV_STATUS_LIST = ['邀请中', '已接受', '已拒绝', '已回稿']
 
-    function ReviewerForm({ initial, onSave, onCancel }) {
+    function ReviewerForm({ initial, onSave, onCancel, options = [], historical = false }) {
       const [f, setF] = useState(() => ({
+        reviewer_id: initial?.reviewer_id, recommendation: initial?.recommendation || '',
+        review: initial?.review || '', submitted: initial?.submitted || '',
         name: initial?.name || '',
         affiliation: initial?.affiliation || '',
         email: initial?.email || '',
@@ -511,7 +597,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           name: f.name.trim(),
           affiliation: f.affiliation.trim(),
           email: f.email.trim(),
-          emails: Array.isArray(initial?.emails) ? initial.emails : [],
+
         })
       }
       return h('div', { className: 'msd-form-card' },
@@ -522,8 +608,18 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('div', { className: 'msd-field', style: { marginBottom: 8 } },
             h('div', { className: 'msd-fl' }, '状态'),
             h('select', { className: 'msd-input', value: f.status, onChange: upd('status'), style: { width: '100%' } },
-              ...RV_STATUS_LIST.map(s => h('option', { key: s, value: s }, s)))),
-          field('邀请日期', 'invited_date', 'date'), field('回稿截止', 'due_date', 'date')),
+              ...(initial.status === '逾期' ? [...RV_STATUS_LIST,'逾期'] : RV_STATUS_LIST).map(s => h('option', { key: s, value: s }, s)))),
+          field('邀请日期', 'invited_date', 'date'), field('回稿截止', 'due_date', 'date'),
+          f.status === '已回稿' && field('回稿日期','submitted','date'),
+          f.status === '已回稿' && h('label',{className:'msd-field'},
+            h('span',{className:'msd-fl'},'推荐决定'),
+            h('select',{className:'msd-input','aria-label':'推荐决定',value:f.recommendation,onChange:upd('recommendation'),style:{width:'100%'}},
+              h('option',{value:''},'未填写'),
+              initial.recommendation && !options.includes(initial.recommendation) &&
+                h('option',{value:initial.recommendation},initial.recommendation+'（原记录）'),
+              ...options.map(v=>h('option',{key:v,value:v},v))))),
+        h('p',null,historical?'仅修改该轮历史记录，未知日期可以留空。':'仅登记审稿进度，不发送邮件。逾期按接受后的截止日期计算。'),
+        f.status === '已回稿' && h('label',null,'审稿意见',h('textarea',{'aria-label':'审稿意见',className:'msd-input',style:{width:'100%'},value:f.review,onChange:upd('review')})),
         h('div', { style: { display: 'flex', gap: 6, justifyContent: 'flex-end' } },
           h('button', { className: 'msd-btn', onClick: onCancel }, '取消'),
           h('button', { className: 'msd-btn primary', onClick: submit }, '保存')))
@@ -589,7 +685,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
           h('div', { className: 'msd-modal-top' },
             h('div', { className: 'msd-modal-title-block' },
               h('div', { className: 'msd-modal-title' }, '＋ 新建稿件'),
-              h('div', { className: 'msd-modal-journal' }, '保存后会在 Thunderbird 自动创建 Manuscripts.<稿号> 文件夹')),
+              h('div', { className: 'msd-modal-journal' }, '保存本地稿件，并尝试在 Thunderbird 创建对应文件夹')),
             h('button', { className: 'msd-modal-close', onClick: onClose, 'aria-label': '关闭' }, '✕')),
           h('div', { className: 'msd-modal-body' },
             err && h('div', { style: { color: '#dc2626', marginBottom: 8 } }, err),
@@ -829,6 +925,15 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const [selStatus, setSelStatus] = useState('')
       const [activeSection, setActiveSection] = useState('overview')
       const [confirmDelete, setConfirmDelete] = useState(false)
+      const [editingMeta, setEditingMeta] = useState(false)
+      const [rvEdit, setRvEdit] = useState(null) // { index: number | 'new' }
+
+      const draft = useRef(false)
+      function requestClose() {
+        if (saving || noteBusy) return
+        if ((draft.current || rvEdit || editingMeta || noteText.trim()) && !confirm('有尚未保存的编辑内容，确定放弃并关闭？')) return
+        onClose()
+      }
       const bodyRef = useRef(null)
 
       useEffect(() => {
@@ -839,17 +944,17 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       }, [id])
 
       useEffect(() => {
-        const h = e => { if (e.key === 'Escape' && !confirmDelete) onClose() }
+        const h = e => { if (e.key === 'Escape' && !confirmDelete) requestClose() }
         document.addEventListener('keydown', h)
         return () => document.removeEventListener('keydown', h)
-      }, [onClose, confirmDelete])
+      }, [onClose, confirmDelete,rvEdit,editingMeta,noteText,saving,noteBusy])
 
       // scroll-spy: highlight the nav item whose section is at/above the top
       useEffect(() => {
         const el = bodyRef.current
         if (!el || !d) return
         const onScroll = () => {
-          const sections = ['overview', 'reviewers', 'emails', 'progress']
+          const sections = ['overview', 'rounds', 'reviewers', 'emails', 'progress']
           let cur = 'overview'
           const top = el.getBoundingClientRect().top
           for (const s of sections) {
@@ -872,9 +977,6 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         setActiveSection(section)
       }
 
-      const [editingMeta, setEditingMeta] = useState(false)
-      const [rvEdit, setRvEdit] = useState(null) // { index: number | 'new' }
-
       async function reloadDetail() {
         try {
           const v = await apiGet(`/manuscripts/${encodeURIComponent(id)}`)
@@ -882,25 +984,22 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         } catch (e) { setErr(e.message) }
       }
 
-      async function saveReviewers(nextReviewers) {
+      async function saveMeta(fields) {
+        if (saving) return
         setActionErr(null)
+        setSaving(true)
         try {
-          await apiPost(`/update/${encodeURIComponent(id)}`, { reviewers: nextReviewers })
-          setRvEdit(null)
+          await apiPost('/update/'+encodeURIComponent(id),{...fields,revision:d.revision})
+          if (fields.reviewer) setRvEdit(null)
+          else if (!fields.flow && !fields.round) setEditingMeta(false)
           await reloadDetail()
           await reload()
-        } catch (e) { setActionErr('保存审稿人失败：' + e.message) }
+          return true
+        } catch (e) { setActionErr('保存失败：' + e.message) }
+        finally { setSaving(false) }
       }
 
-      async function saveMeta(fields) {
-        setActionErr(null)
-        try {
-          await apiPost(`/update/${encodeURIComponent(id)}`, fields)
-          setEditingMeta(false)
-          await reloadDetail()
-          await reload()
-        } catch (e) { setActionErr('保存失败：' + e.message) }
-      }
+      const saveReviewers = reviewer => saveMeta({reviewer})
 
       async function addNote() {
         const note = noteText.trim()
@@ -922,16 +1021,20 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
       async function saveStatus() {
         if (!selStatus || selStatus === d?.status) return
+        if (draft.current || rvEdit || editingMeta) {setActionErr('请先保存或取消编辑');return}
+        if (!confirm('仅更正稿件阶段，不会归档轮次或更新决定。正常审稿请使用「轮次与决定」。继续？')) return
         setSaving(true); setActionErr(null)
         try {
-          await apiPost(`/update/${encodeURIComponent(id)}`, { status: selStatus })
+          await apiPost(`/update/${encodeURIComponent(id)}`, { status: selStatus, revision:d.revision })
           await reloadDetail()
           await reload()
         } catch (e) { setActionErr('保存状态失败：' + e.message) }
         finally { setSaving(false) }
       }
 
-      const closed = isClosedStatus(d?.status)
+      const closed = d?.editorial?.closed ?? isClosedStatus(d?.status)
+      const canInvite = !closed && !d?.editorial?.waiting && d?.status !== '终审'
+      const lastReviewers = d?.rounds?.at(-1)?.reviewers || []
       const isOv = d?.due && d.due < today && !closed
       const userTags = (d?.tags || []).filter(t => t !== 'manuscript')
       const rvs = d?.reviewers ?? []
@@ -964,12 +1067,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
       const navItems = [
         { id: 'overview', label: '概览' },
+        { id:'rounds',label:'轮次与决定' },
         { id: 'reviewers', label: '审稿人', n: rvs.length },
         { id: 'emails', label: '邮件', n: emailTotal },
         { id: 'progress', label: '进度', n: progLines.length },
       ]
 
-      return h('div', { className: 'msd-overlay', onClick: e => { if (e.target === e.currentTarget) onClose() } },
+      return h('div', { className: 'msd-overlay', onClick: e => { if (e.target === e.currentTarget) requestClose() } },
         h('div', { className: 'msd-modal', role: 'dialog', 'aria-modal': true },
           // header
           h('div', { className: 'msd-modal-top' },
@@ -983,11 +1087,11 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               onClick: () => setConfirmDelete(true),
               title: '删除稿件笔记文件（不删除 Thunderbird 邮件）',
             }, '删除稿件'),
-            h('button', { className: 'msd-modal-close', onClick: onClose, 'aria-label': '关闭' }, '✕')),
+            h('button', { className: 'msd-modal-close', onClick: requestClose, 'aria-label': '关闭' }, '✕')),
           // meta bar
           d && h('div', { className: 'msd-modal-meta' },
             h('select', {
-              className: 'msd-status-sel',
+              className: 'msd-status-sel', 'aria-label':'手动更正稿件阶段',title:'仅更正阶段，流程操作请用轮次与决定',
               value: selStatus,
               onChange: e => setSelStatus(e.target.value),
             }, ...STATUS_OPTIONS.map(s => h('option', { key: s, value: s }, s))),
@@ -1025,40 +1129,49 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                         h('div', { className: 'msd-fl' }, '标签'),
                         h('div', { className: 'msd-tags-row' }, ...userTags.map(t => h('span', { key: t, className: 'msd-tag' }, t)))))
               ),
+              h(EditorialPanel,{key:JSON.stringify([d.status,d.rounds?.length,d.target,d.response,d.decision,d.attachments]),d,draft,statuses:STATUS_OPTIONS,save:saveMeta,busy:saving || !!rvEdit || editingMeta,renderEmail}),
               // ── 审稿人 ──
               h('section', { id: 'msd-sec-reviewers', className: 'msd-sec' },
                 h('div', { className: 'msd-sec-head-row' },
-                  secHead('👥', '审稿人', rvs.length),
-                  h('button', { className: 'msd-btn', onClick: () => setRvEdit({ index: 'new' }) }, '＋ 添加审稿人')),
-                rvs.length === 0 && !rvEdit && h('div', { className: 'msd-empty' }, '尚无审稿人记录，点击「＋ 添加审稿人」创建'),
+                  secHead('👥', '审稿人 · R'+((d.rounds?.length || 0)+1), rvs.length),
+                  canInvite && h('button', { className: 'msd-btn', disabled:saving || !!rvEdit,onClick: () => setRvEdit({ index: 'new' }) }, '＋ 添加审稿人')),
+                canInvite && !rvEdit && lastReviewers.filter(r=>r.status==='已回稿' && !rvs.some(x=>r.email ? x.email?.toLowerCase()===r.email.toLowerCase() : r.name===x.name)).map(r=>
+                  h('button',{className:'msd-btn',key:r.reviewer_id,onClick:()=>setRvEdit({index:'new',preset:{name:r.name,email:r.email,affiliation:r.affiliation}})},'复邀 '+(r.name || r.email))),
+                rvEdit && rvEdit.index === 'new' && h('div', { className:'msd-rv-card',style:{padding:10} },
+                  h(ReviewerForm,{options:d.recommendations,initial:{invited_date:today,...rvEdit.preset},onCancel:()=>setRvEdit(null),onSave:saveReviewers})),
+
+                canInvite && rvs.length === 0 && !rvEdit && h('div', { className: 'msd-empty' }, '尚无审稿人记录，点击「＋ 添加审稿人」创建'),
                 rvs.length > 0 && h('div', { className: 'msd-rv-list' },
                   ...rvs.map((r, ri) => h('div', { key: ri, className: 'msd-rv-card' },
                     rvEdit && rvEdit.index === ri
                       ? h('div', { style: { padding: 10 } },
                           h(ReviewerForm, {
-                            initial: r,
+                            options:d.recommendations,initial: {...r,...rvEdit.preset},
                             onCancel: () => setRvEdit(null),
-                            onSave: data => saveReviewers(rvs.map((x, i) => i === ri ? data : x)),
+                            onSave: data => saveReviewers(data),
                           }))
                       : h(Fragment, null,
                           h('div', { className: 'msd-rv-head' },
                             h('div', { style: { flex: 1, minWidth: 0 } },
                               h('div', { className: 'msd-rv-name' }, r.name || '未命名'),
                               (r.affiliation || r.email) && h('div', { className: 'msd-rv-affil' }, [r.affiliation, r.email].filter(Boolean).join(' · '))),
-                            h('span', { className: 'msd-rv-status', 'data-s': r.status }, r.status || '邀请中'),
-                            h('button', { className: 'msd-btn', style: { fontSize: 11, padding: '2px 8px' }, onClick: () => setRvEdit({ index: ri }) }, '编辑'),
+                            h('span', { className: 'msd-rv-status', 'data-s': r.status }, r.withdrawn ? '已退出' : r.status || '邀请中'),
+                            h('button', { className: 'msd-btn', style: { fontSize: 11, padding: '2px 8px' }, disabled:closed || saving || !!rvEdit,onClick: () => setRvEdit({ index: ri }) }, '编辑'),
                             h('button', {
-                              className: 'msd-btn danger', style: { fontSize: 11, padding: '2px 8px' },
+                              disabled:closed || saving || !!rvEdit,className: 'msd-btn danger', style: { fontSize: 11, padding: '2px 8px' },
                               onClick: () => {
                                 if (confirm(`删除审稿人「${r.name || r.email || '未命名'}」？`)) {
-                                  saveReviewers(rvs.filter((_, i) => i !== ri))
+                                  saveReviewers({ reviewer_id:r.reviewer_id, remove:true })
                                 }
                               },
                             }, '删除')),
-                          (r.invited_date || r.due_date) && h('div', { className: 'msd-rv-dates' },
+                          canInvite && h(ReviewerActions,{r,today,edit:preset=>setRvEdit({index:ri,preset}),save:saveReviewers,busy:saving || !!rvEdit}),
+                          r.status==='已回稿' && (r.review || r.recommendation) && h('p',{className:'msd-review-text'},[r.recommendation && '建议'+r.recommendation,r.review].filter(Boolean).join(' · ')),
+                          (r.invited_date || r.due_date || r.submitted) && h('div', { className: 'msd-rv-dates' },
+                            r.submitted && h('span',null,'回稿：'+r.submitted),
                             r.invited_date && h('span', null, `邀请：${r.invited_date}`),
                             r.due_date && (() => {
-                              const rvOverdue = !closed && r.due_date < today && !['已回稿', '已拒绝'].includes(r.status)
+                              const rvOverdue = canInvite && r.due_date < today && ['已接受','逾期'].includes(r.status)
                               return h('span', { style: { color: rvOverdue ? '#dc2626' : 'inherit' } }, `截止：${r.due_date}${rvOverdue ? ' ⚠' : ''}`)
                             })()),
                           h('div', { className: 'msd-rv-emails' },
@@ -1068,12 +1181,6 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
                                   h('span', { className: `msd-dir ${em.direction === 'outbound' ? 'out' : 'in'}` }, em.direction === 'outbound' ? '↑发' : '↓收'),
                                   h('span', { style: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, em.subject || em.id),
                                   h('span', { style: { fontSize: 10.5, color: 'gray', flexShrink: 0 } }, em.date || '')))))))),
-                rvEdit && rvEdit.index === 'new' && h('div', { className: 'msd-rv-card', style: { padding: 10, marginTop: rvs.length ? 10 : 0 } },
-                  h(ReviewerForm, {
-                    initial: {},
-                    onCancel: () => setRvEdit(null),
-                    onSave: data => saveReviewers([...rvs, data]),
-                  }))
               ),
               // ── 邮件 ──
               h('section', { id: 'msd-sec-emails', className: 'msd-sec' },
@@ -1122,6 +1229,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
     // ── Status manager modal ────────────────────────────────────────────────
     function StatusModal({ onClose, onSaved, rows }) {
+      const settingsVersion = useRef(null)
       const [entries, setEntries] = useState(null)
       const [initialStatuses, setInitialStatuses] = useState([])
       const [migrationTargets, setMigrationTargets] = useState({})
@@ -1133,7 +1241,8 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             const list = Array.isArray(v.statuses) ? v.statuses : []
             setInitialStatuses(list)
             setMigrationTargets({})
-            setEntries(list.map(s => ({ name: s, original: s })))
+            settingsVersion.current = v.revision
+            setEntries(list.map(s => ({ name: s, original: s, closed:(v.closed || []).includes(s) })))
           })
           .catch(e => setErr(e.message))
       }, [])
@@ -1190,7 +1299,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         }
         setSaving(true); setErr(null)
         try {
-          await apiPost('/settings', { statuses, renames, migrations })
+          await apiPost('/settings', { statuses, renames, migrations, revision:settingsVersion.current, closed:entries.filter(e=>e.closed).map(e=>e.name.trim()) })
           onSaved()
           onClose()
         } catch (e) { setErr(e.message) } finally { setSaving(false) }
@@ -1208,6 +1317,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             entries && entries.map((e, i) => {
               const count = e.original ? (statusCounts[e.original] || 0) : 0
               return h('div', { key: i, className: 'msd-status-row' },
+                h('label',{style:{whiteSpace:'nowrap'}},h('input',{type:'checkbox',checked:!!e.closed,onChange:()=>setEntries(entries.map(x=>x===e?{...x,closed:!x.closed}:x))}),'结稿'),
                 h('input', { className: 'msd-input', value: e.name, placeholder: '状态名称', onChange: ev => update(i, ev.target.value) }),
                 count > 0 && h('span', { className: 'msd-status-count', title: '该状态下的现有稿件数' }, `${count} 篇`),
                 h('button', { className: 'msd-btn danger', onClick: () => remove(i), title: '从可选状态中移除' }, '✕'))
@@ -1239,6 +1349,222 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
     }
 
     // ── BoardPage ──────────────────────────────────────────────────────────
+    function MailRow({ item, rows }) {
+      const [id, select] = useState(rows.find(m => m.id === item.manuscript_id)?.id || '')
+      const [owner, assign] = useState('')
+      const [busy, wait] = useState(false)
+      const [error, fail] = useState('')
+      const reviewers = rows.find(m => m.id === id)?.reviewer_summary || []
+      async function resolve(action) {
+        wait(true); fail('')
+        try {
+          await apiPost('/mail-review', { action, message_id: item.id, manuscript_id: id, reviewer_id: owner })
+          await reload()
+        } catch (e) { fail(e.message) } finally { wait(false) }
+      }
+      return h('article', { className: 'msd-line' },
+        h('strong', null, item.subject || item.id),
+        h('div', null, [item.date, item.folder, item.reason].filter(Boolean).join(' · ')),
+        h('div', { className: 'msd-actions' },
+          h('select', { 'aria-label':'稿件', className:'msd-input', value:id, onChange:e => { select(e.target.value); assign('') } },
+            h('option',{value:''},'选择稿件'), ...rows.map(m => h('option',{key:m.id,value:m.id},m.id+' · '+m.title))),
+          h('select', { 'aria-label':'关联对象', className:'msd-input', value:owner, onChange:e => assign(e.target.value) },
+            h('option',{value:''},'稿件往来'), ...reviewers.map(r => h('option',{key:r.reviewer_id,value:r.reviewer_id}, r.name || r.reviewer_id))),
+          ...[['attach','仅关联'],['submit','关联并标记已回稿'],['ignore','忽略']].map(([action,label]) =>
+            h('button',{key:action,className:'msd-btn',disabled:busy || (action !== 'ignore' && !id) || (action === 'submit' && !owner),
+              onClick:()=>resolve(action)},label))),
+        error && h('div',{role:'alert',className:'msd-form-err'},error))
+    }
+
+    function WorkList({ view, st, open, switchView, search }) {
+      const mail = st.pending || []
+      const matches = t => String(t || '').toLowerCase().includes(search.trim().toLowerCase())
+      const rows = new Map(st.rows.map(m => [m.id,m]))
+      const tasks = (st.tasks || []).filter(t => matchAll(rows.get(t.id),search,[]) || matches(t.reason) || matches(t.deadline) || matches(t.group))
+      const items = mail.filter(m => [m.subject,m.reason,m.manuscript_id].some(matches))
+      return h('div',{className:'msd-work'},
+        view === '统计分析' ? h(Fragment,null,
+          h('h3',null,'本轮审稿统计'),
+          ...Object.entries(st.stats || {}).map(([k,v]) => h('div',{key:k,className:'msd-line msd-pair'},k,h('strong',null,v))),
+          h('p',null,'用时按自然日计算，仅计入起止日期完整的记录。接受率包含已回稿和逾期审稿人。'),
+          h('h3',null,'各阶段稿件数'),
+          ...st.columns.map(c => h('div',{key:c.status,className:'msd-line msd-pair'},c.status,h('strong',null,c.manuscripts.length)))) :
+        view === '邮件中心' ? h(Fragment,null,
+          h('h3',null,'待人工确认'),
+          items.length ? items.map(item => h(MailRow,{key:item.id,item,rows:st.rows})) :
+            h('p',null,search ? '没有匹配的邮件' : '暂无待确认邮件。整理邮件后，归属不确定的审稿邮件会列在这里。')) :
+        h(Fragment,null,
+          h('h3',null,'今日待办 · '+st.today),
+          mail.length > 0 && h('button',{className:'msd-btn',onClick:()=>switchView('邮件中心')},mail.length+' 封邮件待确认'),
+          !tasks.length && h('p',null,search ? '没有匹配的待办' : '暂无稿件待办'),
+          ...Array.from(new Set(tasks.map(t=>t.group)),group => h('section',{key:group,className:'msd-task-group'},
+            h('h4',null,group),
+            ...tasks.filter(t=>t.group===group).map(t=>{
+              const m = rows.get(t.id)
+              return h('button',{key:t.id,className:'msd-task','data-rank':t.priority,onClick:()=>open(t.id)},
+                h('span',{className:'msd-task-heading'},
+                  h('small',null,t.id+'　'+m.status+' · R'+m.round),
+                  h('strong',null,m.title || '未命名稿件')),
+                h('span',{className:'msd-task-body'},
+                  h('span',null,t.reason || (m.status==='返修'?'等待作者返修':'请核对稿件进度')),
+                  m.reviewer_count > 0 && h('small',null,'回稿 '+t.reports+'/'+t.target+'　待回稿 '+(t.committed-t.reports)+'　邀请中 '+t.pending)),
+                h('span',{className:'msd-task-end'},t.deadline || '查看详情',t.due && h('small',null,t.due)))
+            })))))
+    }
+
+    function HistoryPanel({record,save,busy,renderEmail,options,statuses,editing,setEditing}) {
+      const [fields,setFields] = useState({})
+      const reviewers = record.reviewers || []
+      const form = [
+        ['target','目标审稿人数','number'],['status','归档阶段','select'],
+        ['started','开始日期','date'],['due','截止日期','date'],['decided','决定日期','date'],
+        ['decision','编辑决定'],['response','作者回复'],['attachments','附件路径或链接']
+      ]
+      async function submit(change) {
+        if (await save({history:{number:record.number,...change}})) {
+          setEditing(null)
+          setFields({})
+        }
+      }
+      const cancel = () => { setEditing(null); setFields({}) }
+      const editReviewer = r => h(ReviewerForm,{initial:r,historical:true,options,
+        onSave:reviewer=>submit({reviewer}),onCancel:cancel})
+      const button = (label,fn) => h('button',{className:'msd-btn',disabled:busy || editing!==null,onClick:fn},label)
+      const dates = entries => h('div',{className:'msd-dates'},...entries.filter(([,v])=>v).map(([k,v])=>h('span',{key:k},k+' '+v)))
+      const mail = (list,label) => list?.length > 0 && h('details',{className:'msd-thread'},
+        h('summary',null,label+' · '+list.length+' 封'),...list.map(renderEmail))
+      const reports = reviewers.filter(r=>r.status==='已回稿').length
+      return h(Fragment,null,
+        editing==='fields' ? h('div',{className:'msd-form-card'},
+          h('p',null,'仅更正 R'+record.number+' 的历史记录，当前审稿阶段保持不变。'),
+          h('div',{className:'msd-form-grid'},...form.map(([key,label,type])=>{
+            const props = {className:'msd-input',value:fields[key] ?? record[key] ?? '',
+              onChange:e=>setFields({...fields,[key]:e.target.value})}
+            return h('label',{key},label,type==='select'
+              ? h('select',props,...[...new Set([record.status,...statuses])].filter(Boolean).map(v=>h('option',{key:v,value:v},v)))
+              : type ? h('input',{...props,type}) : h('textarea',props))
+          })),
+          h('div',{className:'msd-actions'},
+            h('button',{className:'msd-btn',onClick:cancel},'取消'),
+            h('button',{className:'msd-btn primary',disabled:busy || !Object.keys(fields).length,onClick:()=>submit({fields})},'保存历史更正'))) :
+          h(Fragment,null,
+            h('div',{className:'msd-history-top'},
+              h('div',{className:'msd-history-head'},
+                h('div',null,h('div',{className:'msd-caption'},'R'+record.number+' 编辑决定 · '+(record.status || '归档')),
+                  h('strong',{className:'msd-verdict'},record.decision || '未记录')),
+                h('div',{className:'msd-right'},h('span',{className:'msd-caption'},'回稿　'),
+                  h('strong',{className:'msd-count'},reports+' / '+(record.target || '—')))),
+              dates([['开始',record.started],['决定',record.decided],['截止',record.due]])),
+            h('dl',{className:'msd-facts'},
+              h('dt',null,'作者回复'),h('dd',null,record.response || '未记录'),
+              h('dt',null,'附件'),h('dd',null,record.attachments || '未记录')),
+            mail(record.emails,'稿件往来')),
+        h('div',{className:'msd-history-head msd-history-list'},h('strong',null,'历史审稿人'),
+          h('span',{className:'msd-caption'},reviewers.length+' 位'),
+          h('div',{className:'msd-right'},button('补录审稿人',()=>setEditing('new')))),
+        editing==='new' && editReviewer({}),
+        ...reviewers.map(r=>h('article',{key:r.reviewer_id,className:'msd-report'},
+          editing===r.reviewer_id ? h(Fragment,null,editReviewer(r),
+            h('button',{className:'msd-btn danger',disabled:busy,onClick:()=>{
+              if (confirm('移除 R'+record.number+' 中的 '+(r.name || r.email)+' 及其意见？邮件将保留在该轮。'))
+                submit({reviewer:{reviewer_id:r.reviewer_id,remove:true}})
+            }},'移除此审稿人')) : h(Fragment,null,
+            h('div',{className:'msd-history-head'},
+              h('strong',null,r.name || r.email),
+              h('span',{className:'msd-rv-status','data-s':r.status},r.withdrawn?'已退出':r.status),
+              r.status==='已回稿' && r.recommendation && h('span',{className:'msd-recommend','data-v':r.recommendation},'建议'+r.recommendation),
+              h('div',{className:'msd-right'},button('更正审稿人',()=>setEditing(r.reviewer_id)))),
+            dates([['邀请',r.invited_date],['截止',r.due_date],['回稿',r.submitted]]),
+            r.review && h('div',{className:'msd-report-text'},r.review)),
+          mail(r.emails,'审稿往来'))))
+    }
+
+    function EditorialPanel({d,draft,save,busy,renderEmail,statuses}) {
+      const [form,set] = useState({target:d.target || '2',response:d.response || '',decision:d.decision || '',attachments:d.attachments || ''})
+      const [action,choose] = useState(null)
+      const [due,setDue] = useState('')
+      const [reason,explain] = useState('')
+      const [settingsOpen,toggleSettings] = useState(false)
+      const [selected,select] = useState(null)
+      const [editing,setEditing] = useState(null)
+      const rounds = d.rounds || []
+      const n = rounds.length+1
+      const s = d.editorial
+      const dirty = Object.keys(form).some(k => form[k] !== (d[k] || (k === 'target' ? '2' : '')))
+      useEffect(()=>{draft.current = editing!==null || dirty || !!(action && (reason || due))},[editing,dirty,action,reason,due])
+      if (!s) return h('div',{className:'msd-warnbar'},'请重启 DSH 加载新版审稿流程。')
+      const archive = action && ['revise','verify'].includes(action.key)
+      const incomplete = archive && (!d.decision?.trim() || !(d.response?.trim() || d.attachments?.trim()))
+      const record = selected == null ? null : rounds[selected]
+      return h('section',{className:'msd-sec msd-flow',id:'msd-sec-rounds'},
+        h('div',{className:'msd-history-head'},
+          h('strong',null,'审稿轮次'),
+          h('div',{className:'msd-round-tabs'},
+            ...rounds.map((r,i)=>h('button',{key:i,className:'msd-btn','aria-pressed':selected===i,disabled:editing!==null,onClick:()=>select(i)},'R'+r.number+' · 历史')),
+            h('button',{className:'msd-btn','aria-pressed':selected==null,disabled:editing!==null,onClick:()=>select(null)},'R'+n+' · 当前')),
+          record ? h('button',{className:'msd-btn msd-right',disabled:busy || editing!==null,onClick:()=>setEditing('fields')},'编辑轮次') :
+            !s.closed && h('button',{className:'msd-btn msd-right','aria-expanded':settingsOpen,'aria-controls':'msd-round-settings',
+              onClick:()=>toggleSettings(!settingsOpen)},'本轮设置'+(dirty?' · 未保存':''))),
+        record ? h(Fragment,null,
+          h(HistoryPanel,{key:selected,record,save,busy,renderEmail,options:d.recommendations,statuses,editing,setEditing}),
+          h('button',{className:'msd-btn',disabled:editing!==null,onClick:()=>select(null)},'返回 R'+n+' 当前轮次')) :
+        h(Fragment,null,
+          h('div',{className:'msd-progress-row'},
+            h('strong',null,'R'+n+' · '+d.status),
+            h('progress',{value:s.reports,max:Number(d.target),'aria-label':'回稿进度'}),
+            h('span',null,'回稿 '+s.reports+'/'+d.target+'　待回稿 '+s.active+'　待回复 '+s.pending)),
+          h('p',{role:'status'},s.hint),
+          s.waiting && !settingsOpen && h('button',{className:'msd-btn',onClick:()=>toggleSettings(true)},d.response?'查看作者回复':'登记作者回复'),
+          d.decision && h('p',null,'已记录决定　',d.decision),
+          s.closed ? h('p',null,[d.response,d.attachments].filter(Boolean).join(' · ')) :
+          h(Fragment,null,
+            h('div',{className:'msd-actions'},
+              ...s.actions.map(a=>h('button',{key:a.key,className:'msd-btn'+(a.key==='reject'?' danger':''),
+                'aria-pressed':action?.key===a.key,disabled:busy,onClick:()=>{choose(a);setDue('');explain('');if (dirty || (s.waiting && !d.response && !d.attachments)) toggleSettings(true)}},a.label))),
+            action && h('div',{className:'msd-flow-confirm'},
+              h('strong',null,d.status+' → '+action.to+((archive || action.key==='archive')?'　归档 R'+n+' 并开启 R'+(n+1):'')),
+              h('p',null,(archive || action.key==='archive')?'保留上轮意见和邮件，新轮次单独记录审稿人。':action.closes?'结稿后停止待办提醒。':'切换阶段后将使用新的截止日期。',
+                '仅更新工作台，不发送邮件。'),
+              !s.ready && d.status==='外审' && h('p',null,'尚未收齐目标意见，请确认是否提前结束外审。'),
+              !action.closes && h('label',null,action.to==='返修'?'作者返修截止':'新阶段截止（留空清除原日期）',
+                h('input',{type:'date',className:'msd-input',value:due,onChange:e=>setDue(e.target.value)})),
+              h('label',null,'编辑说明',h('textarea',{className:'msd-input',value:reason,onChange:e=>explain(e.target.value)})),
+              (dirty || incomplete) && h('p',null,dirty?'请先保存下方本轮记录。':'请先在下方保存返修决定和作者回复或修订稿。'),
+              h('div',{className:'msd-actions'},
+                h('button',{className:'msd-btn primary',disabled:busy || dirty || !!incomplete,
+                  onClick:()=>save({flow:{key:action.key,due,reason}})},'确认'+action.label),
+                h('button',{className:'msd-btn',onClick:()=>choose(null)},'取消'))),
+            settingsOpen && h('div',{className:'msd-settings',id:'msd-round-settings'},
+              h('div',{className:'msd-form-grid'},
+                ...[['target','目标审稿人数'],['decision','补录编辑决定（不切换阶段）'],['response','作者回复'],['attachments','附件路径或链接']].map(([key,label]) =>
+                  h('label',{key},label,h(key==='response' || key==='attachments'?'textarea':'input',{className:'msd-input',type:key==='target'?'number':'text',min:1,max:100,
+                    value:form[key],onChange:e=>set({...form,[key]:e.target.value})})))),
+              h('div',{className:'msd-actions'},
+                h('button',{className:'msd-btn',onClick:()=>{
+                  set({target:d.target || '2',response:d.response || '',decision:d.decision || '',attachments:d.attachments || ''})
+                  toggleSettings(false)
+                }},dirty?'取消修改':'收起'),
+                h('button',{className:'msd-btn primary',disabled:busy || !dirty,onClick:()=>save({round:form})},'保存本轮记录'))))))
+    }
+
+    function ReviewerActions({r,today,edit,save,busy}) {
+      const invited = r.status === '邀请中'
+      const accepted = ['已接受','逾期'].includes(r.status)
+      const overdue = r.status === '逾期' || (accepted && r.due_date && r.due_date < today)
+      const follow = invited && ((r.invited_date && addDays(r.invited_date,5) <= today) || (r.due_date && r.due_date < today))
+      const update = fields => save({reviewer_id:r.reviewer_id,...fields})
+      const button = (label,fn) => h('button',{className:'msd-btn',disabled:busy,onClick:fn},label)
+      return h('div',{className:'msd-rv-actions'},
+        follow && h('span',null,'邀请未回复，建议跟进'),
+        overdue && h('strong',null,'审稿逾期，建议催审'),
+        invited && button('接受邀请',()=>update({status:'已接受'})),
+        (invited || accepted) && button('登记回稿',()=>edit({status:'已回稿',submitted:today})),
+        accepted && button('延期 7 天',()=>edit({status:'已接受',due_date:addDays(r.due_date>today?r.due_date:today,7)})),
+        (invited || accepted) && button(invited?'拒绝邀请':'退出审稿',()=>edit({status:'已拒绝'})),
+        r.status === '已回稿' && !r.review && button('补充意见',()=>edit({})),
+        r.status === '已拒绝' && h('span',null,'本轮不计入有效人数'))
+    }
+
     function BoardPage() {
       const st = useSyncExternalStore(store.sub, store.get, store.get)
       const [selectedId, setSelectedId] = useState(null)
@@ -1257,10 +1583,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
       const [statusOpen, setStatusOpen] = useState(false)
       const [dropError, setDropError] = useState(null)
       const [syncing, setSyncing] = useState(false)
+      const [syncResult,setSyncResult] = useState(null)
       const [syncMsg, setSyncMsg] = useState(null)
       const [syncTone, setSyncTone] = useState('ok')
       const [newOpen, setNewOpen] = useState(false)
       const [emailOpen, setEmailOpen] = useState(false)
+      const [view,setView] = useState('稿件看板')
+      function switchView(v) { setSearch(''); setView(v); reload() }
       const noticeTimer = useRef(null)
 
       useEffect(() => { reload() }, [])
@@ -1361,9 +1690,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
         if (!draggingId || !targetStatus) return
         const ms = st.rows.find(m => (m.manuscript_id ?? m.id) === draggingId)
         if (!ms || ms.status === targetStatus) { setDraggingId(null); setDragOverCol(null); return }
+        if ((isClosedStatus(targetStatus) || isClosedStatus(ms.status) || [ms.status,targetStatus].includes('返修')) &&
+            !confirm('仅移动看板阶段，不会归档轮次或登记决定。若要处理返修或结稿，请进入「轮次与决定」。仍要移动？')) {
+          setDraggingId(null); setDragOverCol(null); return
+        }
         setDropError(null)
         try {
-          await apiPost(`/update/${encodeURIComponent(draggingId)}`, { status: targetStatus })
+          await apiPost(`/update/${encodeURIComponent(draggingId)}`, { status: targetStatus, revision:st.rows.find(m=>m.id === draggingId)?.revision })
           await reload()
         } catch (e) {
           setDropError('状态更新失败：' + e.message)
@@ -1374,18 +1707,17 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
       async function doSync() {
         if (syncing) return
-        setSyncing(true); setSyncMsg(null); setDropError(null)
+        setSyncing(true); setSyncResult(null); setSyncMsg(null); setDropError(null)
         try {
           const r = await apiPost('/sync', {})
           const parts = [
             `扫描 ${r.scanned_folders ?? 0} 个文件夹`,
             `新挂载 ${r.attached ?? 0} 封`,
           ]
-          if (r.skipped_dup) parts.push(`重复跳过 ${r.skipped_dup} 封`)
-          let msg = `同步完成：${parts.join('，')}`
-          const hasWarnings = Array.isArray(r.errors) && r.errors.length > 0
-          if (hasWarnings) msg += `（${r.errors.length} 个提示：${r.errors[0]}）`
-          showNotice(msg, hasWarnings ? 'warn' : 'ok')
+          if (r.updated) parts.push('更新 '+r.updated+' 封')
+          if (r.queued) parts.push('待确认 '+r.queued+' 封')
+          if (r.skipped_dup) parts.push('跳过 '+r.skipped_dup+' 封')
+          setSyncResult({...r,summary:parts.join('，')})
           await reload()
         } catch (e) {
           showNotice('同步失败：' + e.message, 'err')
@@ -1403,18 +1735,31 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
             '审稿工作台'),
           !st.loading && h('span', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-secondary,gray)' } }, `进行中 ${totalActive} 篇`),
           h('div', { className: 'msd-toolbar-right' },
-            h('input', { className: 'msd-search', type: 'search', placeholder: '搜索稿件…', value: search, onChange: e => setSearch(e.target.value), 'aria-label': '全局搜索' }),
-            h('button', { className: 'msd-btn primary', onClick: () => setNewOpen(true), title: '新建稿件并自动生成 Thunderbird 文件夹' }, '＋ 新建稿件'),
+            view !== '统计分析' && h('input', { className: 'msd-search', type: 'search', placeholder: view === '邮件中心' ? '搜索邮件…' : '搜索稿件…', value: search, onChange: e => setSearch(e.target.value), 'aria-label': '全局搜索' }),
+            h('button', { className: 'msd-btn primary', onClick: () => setNewOpen(true), title: '新建稿件并尝试创建 Thunderbird 文件夹' }, '＋ 新建稿件'),
             h('button', { className: 'msd-btn', onClick: () => setEmailOpen(true), title: '调用邮件助手读取最近邮件并整理到稿件库，可设置 DSH 定时任务' }, '📬 整理邮件'),
-            h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '从 Thunderbird 的 Manuscripts.* 文件夹同步邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
+            h('button', { className: 'msd-btn', onClick: doSync, disabled: syncing, title: '按配置的文件夹前缀从 Thunderbird 同步邮件' }, syncing ? '⏳ 同步中…' : '🔄 同步邮件'),
             h('button', { className: 'msd-btn', onClick: () => setStatusOpen(true), title: '自定义状态阶段' }, '⚙ 状态'),
             h('button', { className: 'msd-btn', onClick: reload, title: '刷新' }, '↻ 刷新'))),
 
         dropError && h('div', { className: 'msd-errbar' }, dropError),
         syncMsg && h('div', { className: syncTone === 'err' ? 'msd-errbar' : syncTone === 'warn' ? 'msd-warnbar' : 'msd-okbar' }, syncMsg),
 
+        syncResult && h('div',{className:syncResult.errors?.length?'msd-warnbar':'msd-okbar',style:{display:'flex',gap:8,alignItems:'start',maxHeight:'24vh',overflow:'auto',flexShrink:0}},
+          h('details',{style:{flex:1,minWidth:0,overflowWrap:'anywhere'}},
+            h('summary',{style:{cursor:'pointer'}},syncResult.summary,' · ',syncResult.errors?.length ? syncResult.errors.length+' 条提示，查看明细':'按稿件查看'),
+            ...(syncResult.errors || []).map((e,i)=>h('p',{key:i},e)),
+            ...(syncResult.details || []).map(d=>h('button',{key:d.manuscript_id,className:'msd-btn',style:{display:'block',whiteSpace:'normal',marginTop:6},onClick:()=>setSelectedId(d.manuscript_id)},
+              d.manuscript_id+'　新增 '+d.attached+' · 更新 '+d.updated+' · 跳过 '+d.dup+' · 本轮共 '+d.total+' 封'))),
+          h('button',{className:'msd-btn',onClick:()=>setSyncResult(null)},'关闭明细')),
+
         // one compact row: tag filters on the left, deadline block on the right
-        h('div', { className: 'msd-topfilters' },
+        h('nav',{className:'msd-tabs'}, ...['今日待办','稿件看板','邮件中心','统计分析'].map(v=>{
+          const count = v === '今日待办' ? st.tasks?.length : v === '邮件中心' ? st.pending?.length : 0
+          return h('button',{key:v,'aria-pressed':view===v,onClick:()=>switchView(v)},v+(count?' · '+count:''))
+        })),
+        !st.loading && !st.error && view !== '稿件看板' && h(WorkList,{view,st,open:setSelectedId,switchView,search}),
+        view === '稿件看板' && h('div', { className: 'msd-topfilters' },
           h('div', { className: 'msd-tag-filter' },
             h('span', { className: 'msd-filter-label' }, '标签/期刊'),
             ...allChips.map(chip =>
@@ -1442,13 +1787,13 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
               'aria-label': '结束截止日期',
             }),
             deadlineChip('已逾期', quickFilter === 'overdue', deadlineCounts.overdue,
-              '截止日期早于今天，且尚未录用/退稿',
+              '截止日期早于今天，且尚未结稿',
               () => { setQuickFilter('overdue'); setDateFrom(''); setDateTo(addDays(today, -1)) }),
             deadlineChip('7天内', quickFilter === 'week', deadlineCounts.week,
-              '今天起 7 天内截止，且尚未录用/退稿',
+              '今天起 7 天内截止，且尚未结稿',
               () => { setQuickFilter('week'); setDateFrom(today); setDateTo(addDays(today, 7)) }),
             deadlineChip('本月', quickFilter === 'month', deadlineCounts.month,
-              '本月内截止，且尚未录用/退稿',
+              '本月内截止，且尚未结稿',
               () => { const m = monthRange(today); setQuickFilter('month'); setDateFrom(m.start); setDateTo(m.end) }),
             deadlineChip('审稿人逾期', rvOverdueOnly, deadlineCounts.reviewer,
               '存在审稿人逾期的稿件',
@@ -1467,7 +1812,7 @@ body[data-ds-dark-theme] .msd-form-card{background:rgba(255,255,255,.03);border-
 
         st.error && h('div', { style: { padding: 16, color: '#dc2626' } }, `加载失败：${st.error}`),
 
-        !st.loading && !st.error && h('div', { className: 'msd-board' },
+        !st.loading && !st.error && view === '稿件看板' && h('div', { className: 'msd-board' },
           st.columns.map(col => {
             const sort = colSorts[col.status] || 'due↑'
             let list = (col.manuscripts ?? []).filter(m => matchAll(m, search, activeFilters))

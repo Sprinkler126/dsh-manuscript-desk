@@ -5,6 +5,8 @@ If you are an agent asked to deploy or upgrade this plugin on a DSH instance, re
 - English: [docs/AGENT_DEPLOY.md](docs/AGENT_DEPLOY.md)
 - 中文: [docs/AGENT_DEPLOY.zh.md](docs/AGENT_DEPLOY.zh.md)
 
+For deterministic folder sync, follow [Thunderbird setup and verification](docs/THUNDERBIRD.md). This uses host-visible MCP tools, independently of the scheduled mail assistant. Start with the read-only example. Confirm the actual account and profile on the target machine and test two syncs against a test manuscript. Keep production vaults outside the Git checkout.
+
 Quick rules for deployment agents:
 
 1. Install with `plugin_manager` `install_bundle` using the repository path (or the published package spec). Do not hand-edit profile `package.json` or `cordis.patch.yml`.

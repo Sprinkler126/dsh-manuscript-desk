@@ -45,13 +45,13 @@ export function buildEmailTaskPrompt(options, marker) {
 - 邮件账号：只处理 \`account="${account}"\`。禁止读取其他账号。
 - 稿件库：\`${root}\`
 - 时间窗口：最近 ${lookback} 小时（按运行时本地时间计算；包含已读和未读邮件）。
-- 允许写入：只允许通过 \`ms_attach_email\` 追加稿件进度，以及把本次整理报告写到 \`${reportDir}/YYYY-MM-DD_HHmm.md\`（运行时本地时间，目录不存在就创建）。不要改动其他文件。
+- 允许写入：允许用 ms_queue_email 记录待确认邮件，允许通过 \`ms_attach_email\` 追加稿件进度，以及把本次整理报告写到 \`${reportDir}/YYYY-MM-DD_HHmm.md\`（运行时本地时间，目录不存在就创建）。不要改动其他文件。
 - 禁止：发送邮件、保存草稿、删除/移动/归档邮件、修改已读或星标状态。
 
 【步骤】
 1. 先读取稿件索引：调用 \`ms_list\`，对需要确认审稿人邮箱/作者信息的稿件调用 \`ms_get\`。优先处理未结稿状态（非“录用/退稿”等已结稿状态）的稿件。
    如果 \`ms_list\` / \`ms_get\` 不可用，直接在报告中说明“稿件工具不可用”并结束。
-2. 调用 \`mail_assistant\` 工具委派邮件扫描（主会话没有邮件工具，必须使用这个子智能体）。调用时传：
+2. 调用 \`mail_assistant\` 工具委派邮件扫描（即使主会话有邮件工具，仍通过这个子智能体扫描）。调用时传：
    - name: \`review-mail-scan\`
    - description: \`扫描最近审稿相关邮件\`
    - prompt: 给邮件助手的任务书，必须包含以下内容：
@@ -66,7 +66,7 @@ export function buildEmailTaskPrompt(options, marker) {
      * 返回一个 JSON 对象（放在代码块里）：\`{ scanned, truncated, window: { from, to }, unrelated_count, candidates: [...] }\`。
 3. 收到邮件助手结果后：
    - 只对置信度为 high 且归属明确的邮件调用 \`ms_attach_email\`，参数使用邮件助手返回的 message_id、folder、subject、date、direction 和 manuscript_id。
-   - medium / low 一律不要关联；其中确有审稿线索的邮件列进报告“待人工确认”。
+   - medium / low 一律不要关联；其中确有审稿线索的邮件用 ms_queue_email 提交 message_id、folder、subject、date、direction、建议 manuscript_id（可空）、reason（证据和事件），并列进报告“待人工确认”。
    - 完全无关的邮件（招聘、营销、订阅、社交、CI 等）不要列进待人工确认，只归入报告“未匹配/其他”。
    - 同一封邮件不要重复关联；如果 \`ms_attach_email\` 提示已存在，忽略即可。
 4. 写 Markdown 报告 \`${reportDir}/YYYY-MM-DD_HHmm.md\`，包含：

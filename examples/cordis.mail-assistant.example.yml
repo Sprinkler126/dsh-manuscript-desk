@@ -30,12 +30,6 @@
                 what is missing instead of working around it.
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
-          - id: tool-fs
-            name: '@deepseek-ai/dsh-tool-fs'
-          - id: tool-fs-search
-            name: '@deepseek-ai/dsh-tool-fs-search'
-            config:
-              sampleOverCapGlobResults: false
           - id: compaction
             name: cordis:group
             group: true
@@ -60,15 +54,9 @@
               env:
                 TB_ACCOUNT: account1
                 TB_PROFILE: '/absolute/path/to/thunderbird/profile'
-                # Read-only profile for the workbench organizer. If you also run
-                # mailbox-flag workflows, use full with an explicit tool allowlist
-                # that removes every send/draft/schedule tool.
-                TB_MCP_PROFILE: draft-only
+                TB_MCP_PROFILE: read-only
                 TB_MCP_TOOLSETS: core
-                TB_MCP_TOOLS: >-
-                  mail_status,list_accounts,reindex,search_email,search_live_email,
-                  get_email,get_thread,get_email_reference,list_attachments,
-                  get_attachment_text,list_folders,imap_list_folders
+                TB_MCP_TOOLS: 'mail_status,list_accounts,search_email,search_live_email,get_email,get_thread,get_email_reference,list_attachments,get_attachment_text,list_folders,imap_list_folders'
               startupTimeoutMs: 60000
               toolCallTimeoutMs: 120000
               failOnStartupError: false

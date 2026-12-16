@@ -16,16 +16,22 @@
   - [ ] 插件的 `account` 与要扫描的 Thunderbird 账号一致。
   - [ ] 稿件库路径与 `session_cwd` 配置正确，新会话能够写入报告。
   - [ ] DSH 自动化任务中存在「审稿工作台 · 邮件整理」任务，且 active/paused 状态符合预期。
-  - [ ] 手动运行一次能创建会话并写入 `<稿件库>/邮件整理/YYYY-MM-DD_HHmm.md`，或在报告中明确记录工具错误。
+  - [ ] 手动运行一次能创建会话并写入 `<稿件库>/邮件整理/YYYY-MM-DD_HHmm.md`，报告无工具错误才算通过。
 
 任何情况下不要把邮箱授权码、密码放进提示词、报告、仓库或对话。
 
+## 部署顺序
+
+先验证本地看板。只需要按稿号归档时，接入[宿主 Thunderbird MCP](THUNDERBIRD.md)，通过两次同步验收后即可结束。仅需 INBOX 整理时跳过宿主行，配置 mail 预设和调度服务。两种功能都需要时分别验证。项目结构见[模块说明](ARCHITECTURE.md)。
+
 ## 1. 安装插件包
 
-1. 克隆仓库：
+1. 克隆仓库。最后一步用于本机验证，需要 Node.js 20+，未安装 Node 时可跳过测试，直接使用 DSH 加载插件目录。无需 npm install。
 
    ```sh
    git clone https://github.com/Sprinkler126/dsh-manuscript-desk.git
+   cd dsh-manuscript-desk
+   npm test
    ```
 
 2. 如果当前 Agent 有 `plugin_manager` 工具，用本地绝对路径安装：
@@ -104,9 +110,7 @@ dsh
 1. DSH 中需要一个 `mail` preset，内含 Thunderbird MCP 客户端和读取/搜索工具。可直接修改 [`examples/cordis.mail-assistant.example.yml`](../examples/cordis.mail-assistant.example.yml) 中的占位路径、Thunderbird profile 路径与账号。
 2. 标准会话需要能使用名为 `mail_assistant` 的工具。示例通过 `@deepseek-ai/dsh-tool-subagent` 挂载（`provider: spawn`、`agentPreset: mail`、`maxDepth: 1`）。
 3. 标准会话里用户应看到 `mail_assistant`，但不加载完整 `mcp__thunderbird__*` 工具 schema——这是工作流提示词预期的架构。
-4. 示例使用 `TB_MCP_PROFILE: draft-only` 与只读工具白名单。工作台整理只需要搜索/读取/引用。若用户另有「每日邮件晨报」之类需要标已读/加星的工作流，那个工作流应使用 `full` 加显式白名单（剔除所有发信工具）；不要为了让整理能跑就悄悄扩大权限。
-
-还要确认选中账号的 Thunderbird MCP 凭据已配置。若 `mcp__thunderbird__search_live_email` 报 `No IMAP password configured...`，让用户自己执行文档中的 `tbmail password-set --account <id> --protocol imap`。
+4. 示例使用 TB_MCP_PROFILE=read-only 和只读工具名单，安装及认证见 [Thunderbird 配置](THUNDERBIRD.md)。检查所选预设需要的插件依赖均已安装，工具能否在新会话中调用以实际验证为准。
 
 ### 「🔄 同步邮件」按钮
 
@@ -175,7 +179,7 @@ curl -s -X POST "$DSH_WEB_URL/manuscript-desk/email-automation" \
 1. 在 `session_cwd` 中新建标准会话（标题类似 `审稿工作台 · 邮件整理 · YYYY-MM-DD HH:mm`）。
 2. 主会话用 `ms_list` / `ms_get` 读取稿件索引。
 3. 委派 `mail_assistant` 只读扫描配置账号 INBOX 最近一个时间窗口。助手返回 JSON 对象：扫描数、截断标记、时间窗口、`unrelated_count`、候选列表。
-4. 仅对 `high` 置信度且归属明确的候选调用 `ms_attach_email`。`medium`/`low` 且确与审稿相关的进入「待人工确认」；明显无关邮件只计入「未匹配/其他」。
+4. 仅对 `high` 置信度且归属明确的候选调用 `ms_attach_email`。`medium`/`low` 且确与审稿相关的通过 ms_queue_email 进入「待人工确认」；明显无关邮件只计入「未匹配/其他」。
 5. 写入 `<稿件库>/邮件整理/YYYY-MM-DD_HHmm.md`。
 6. 不发信、不保存草稿、不删除/移动/归档邮件、不修改已读/星标。
 
@@ -194,6 +198,8 @@ curl -s -X POST "$DSH_WEB_URL/manuscript-desk/email-automation" \
 - **卸载插件前**，先暂停或删除它的「审稿工作台 · 邮件整理」自动化任务，否则它会继续启动新会话，而 prompt 引用的工具已不存在。
 - `email-automation.json` 只是工作台的记账文件，真实任务在 DSH 自动化存储中。任务被外部删除后，工作台会在下次保存/运行时清理并重建受管任务。
 - 迁移到新机器/路径：更新 `root`/`session_cwd`，然后在面板重新点击「保存定时设置」；prompt 内嵌了稿件库路径，必须刷新。
+
+迁移文件包括 Manuscripts/、settings.json、mail-review.json、模板和需要保留的报告。不要复制旧任务 ID、锁文件、临时文件和邮箱凭据。先停旧设备自动化并确认无写入，再复制到新设备空目录。核对稿件数量、抽查历史轮次。重新配置本机 MCP 绝对路径和账号，更新后在工作台重新保存定时任务，以加载最新提示词。回退时停用新任务，恢复成对备份的插件版本和稿件库。
 
 ## 8. 常见故障
 
