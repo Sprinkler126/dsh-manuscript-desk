@@ -6,7 +6,19 @@
 
 English README: [README.md](README.md)
 
-## 1.22.1 每日待办
+## 让 DSH 安装
+
+把下面一段发给目标 DSH 智能体即可。
+
+> 从 https://github.com/Sprinkler126/dsh-manuscript-desk 克隆开源项目到持久目录，按 skills/install-manuscript-desk/SKILL.md 安装或升级审稿工作台，保留现有数据和配置。只验收本地功能，不启用邮箱、AI 和定时任务。报告版本、安装路径和验证结果。
+
+[独立安装技能](skills/install-manuscript-desk/SKILL.md) · [本地安装、离线包、验收和回退](docs/AGENT_DEPLOY.zh.md) · [更新日志](CHANGELOG.md)
+
+在可信仓库根目录执行 `node desk-check.mjs` 可预检并生成当前机器的安装参数。工作台自带审稿业务技能。默认按稿号匹配邮件，可预览、新建稿件或交由人工确认。AI 增强整理按需启用。
+
+## 每日待办
+
+支持按需要操作、需要提醒和等待他人筛选。同一篇稿件可同时符合多类筛选。
 
 点击前天、昨天、今天、明天或后天查看对应日期的待办和数量。周期提醒、截止日、逾期状态和手册提醒按选择的日期计算。前两天按当前稿件记录回算，未保存历史快照。后两天按当前进度预计。打开稿件仍操作当前记录，待确认邮件只在今天显示。
 
@@ -28,9 +40,7 @@ English README: [README.md](README.md)
 
 从源码运行 `npm run extension`，在项目同级生成 AE-Chrome 文件夹。Chrome 的 `chrome://extensions` 或 Edge 的 `edge://extensions` 中打开开发者模式，加载该文件夹。可通过工具栏或 Alt + Shift + Q 打开，点击复制后手动粘贴。只提供话术，不读取网页、邮箱或稿件库。扩展中的变量手动填写，关闭后清空。在工作台「导出到扩展」后用扩展的「导入话术」更新模板和收藏。导出包含手工编辑的通用文本，请勿在模板中写入个人资料或专属链接。
 
-**让其他 Agent 来部署？** 请按 [面向 Agent 的部署教程](docs/AGENT_DEPLOY.zh.md)（英文版：[AGENT_DEPLOY.md](docs/AGENT_DEPLOY.md)）逐步执行，包含安装、`mail_assistant`/Thunderbird 配置、DSH 自动化任务创建与验证。
-
-## 1.19 快速导航
+## 快速导航
 
 - **换机安装**请按[部署与验收](docs/AGENT_DEPLOY.zh.md)配置插件、可选邮箱和定时任务。
 - **请 AI 协助改稿**先看[编辑操作手册与 JSON 示例](docs/EDITOR_GUIDE.md)。本版更新工具默认只预览。旧脚本必须先用 ms_get 获取版本、轮次和阶段，明确传 apply=true 才会写入。

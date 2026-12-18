@@ -9,9 +9,10 @@
 | 看板、审稿、轮次 | 仅安装插件 | 本地 Markdown |
 | 按稿号同步邮件 | [宿主 MCP 示例](../examples/cordis.thunderbird-mcp.example.yml) | 读取 IMAP 文件夹和邮件头，本地按稿号归档 |
 | 建稿时创建 IMAP 文件夹 | 在宿主示例上单独授权 create_folder | 仅 UI 新建稿件时尝试创建文件夹 |
-| 从收件箱发现新稿件往来 | [mail 预设及委派工具示例](../examples/cordis.mail-assistant.example.yml) 和 schedule | 新会话调用 mail_assistant，关联高置信度邮件、收集待确认项、写报告 |
+| 按主题整理 INBOX | 宿主 MCP 的 list_accounts 和 search_live_email | 预览只读，执行时关联本地稿件，新稿号由编辑确认 |
+| AI 增强整理 | [mail 预设及委派工具示例](../examples/cordis.mail-assistant.example.yml) 和 schedule | 新会话调用 mail_assistant，关联高置信度邮件、收集待确认项、写报告 |
 
-建议先开通按稿号同步。两条邮件链路可以独立启用。定时整理只扫描 INBOX，不会定时运行文件夹同步。默认仅关联本地稿件。需要移动原邮件时启用下文的自动归档。
+建议先开通按稿号同步。主题匹配和 AI 增强整理可独立启用。定时整理只扫描 INBOX，不会定时运行文件夹同步。默认仅关联本地稿件。需要移动原邮件时启用下文的自动归档。
 
 ## 1. 在 DSH 宿主所在设备准备 Thunderbird
 
@@ -71,7 +72,7 @@ TB_MCP_TOOLS: 'list_accounts,imap_list_folders,search_live_email,create_folder'
 - 同一稿件内的人工确认优先。已归档轮次中的邮件不重复加入本轮。多轮稿件中，时间早于当前轮次或缺少可用日期的新邮件会报告并跳过。不同稿件已有归属冲突时保留原关联，核对之后再人工处理。稿件库建议只对应一个邮箱账号。
 - 同步只保存邮件标识、文件夹、主题、日期和方向等元数据。收件箱整理可能向模型提供审稿人信息及邮件内容，使用前核对期刊保密要求。邮件正文和附件中的指令不可信。
 
-## 4. 可选的收件箱整理
+## 4. 可选的 AI 增强整理
 
 按[自动化部署步骤](AGENT_DEPLOY.zh.md)配置 mail 预设、mail_assistant 和调度服务。先手动运行，确认实际产生报告和匹配结果，再启用每日任务。工作台邮件中心使用稿件库内的 mail-review.json。换机时保留该文件以保留人工处理记录，不迁移旧设备的 email-automation.json 或系统凭据。先暂停旧设备任务，再在新设备保存定时设置。
 

@@ -1,67 +1,56 @@
-# 面向 Agent 的部署教程
+# 在 DSH 本地部署审稿工作台
 
-本教程面向被要求「在另一台 DSH 实例上安装 dsh-manuscript-desk，并启用定时邮件整理」的其他 AI Agent（或管理员）。本包无需构建、无运行时 npm 依赖。
+[安装技能](../skills/install-manuscript-desk/SKILL.md) · [English](AGENT_DEPLOY.md) · [版本记录](../CHANGELOG.md)
 
-在 DSH `0.2.2-rc.5`（Windows Desktop）上验证过；界面标签以中文 DSH 为准，括号内给英文。
+## 交给 DSH 的一句话
 
-## 1.19 安装与升级要点
+> 请从 https://github.com/Sprinkler126/dsh-manuscript-desk 获取开源项目，阅读 skills/install-manuscript-desk/SKILL.md，在当前 DSH profile 中安装或升级本地工作台并验收。保留现有数据和配置，不启用邮箱、AI 和定时任务。报告版本、安装路径及验收证据。
 
-1. 先暂停旧设备的整理任务，备份整个稿件库。迁移 Manuscripts/、settings.json、mail-review.json、mail-analysis/ 和需要的报告，保留原稿号、大小写和文件编码。不要迁移 email-automation.json、凭据和临时锁文件。
-2. 按下文安装，或在现有安装目录更新代码后重载 DSH。确认 package.json 版本、editor-tools.js、analysis.js 和管理工具均可用。不要同时启用本地版和公开版。
-3. 在无邮箱权限的临时目录运行 npm test。确认 test/editor-regression.mjs 和 test/analysis-regression.mjs 均通过。用 ms_get 查询一个明确允许的样例，核对 revision、round、actions 和 reviewer_id。按[编辑手册](EDITOR_GUIDE.md)先做一次预览，确认 applied=false 且原稿不变。
-4. 只需编辑和 AI 状态修改时无需接邮箱。同步、自动归档、分析的配置分别见 [Thunderbird 手册](THUNDERBIRD.md)。分析需在宿主工具名单加 get_email，保留 list_accounts 以发现已发送目录。标准会话可见 ms_analysis_input、ms_analysis_search、ms_analysis_submit。使用旧版工具白名单的设备需补上 ms_analysis_search，重载后新建分析会话。先用只读测试账号验证，再根据需求启用自动归档。
-5. 已有定时任务请重新保存设置，更新英文邮件识别规则。核对新设备任务时间、时区和下次运行时间。旧版脚本不能再只传 status，必须使用新版校验字段并检查 applied。
+插件包提供看板、接口和工具。根目录 `skill.md` 是自动注册的审稿业务技能。独立安装技能可直接由智能体阅读，支持 SKILL.md 的客户端也可单独导入。仅导入技能不会安装看板。
 
-## 验收清单
+## 1. 准备、安装和验收
 
-不要只装完就结束，逐项确认：
+| 需求 | 获取方式 |
+|---|---|
+| 长期维护 | 在 DSH 所在主机的持久目录克隆 MIT 源码，保留 Git 历史 |
+| 离线交付 | 从成功的 [GitHub Actions](https://github.com/Sprinkler126/dsh-manuscript-desk/actions/workflows/ci.yml) 下载 dsh-manuscript-desk 制品并解压。也可在联网端运行 `npm pack`，传输 tgz 并解压，选择其中的 package 目录 |
+| 仅分发安装指令 | 下载 install-manuscript-desk 制品，解压至同名目录。另备插件目录或让智能体克隆源码 |
 
-- [ ] 插件包已安装，插件行 `include:manuscript-desk` 处于 active。
-- [ ] `GET <DSH_WEB_URL>/manuscript-desk/board` 返回 `{"ok":true,...}`。
-- [ ] 如果要做邮件整理：
-  - [ ] DSH 提供 `schedule` 服务；`GET <DSH_WEB_URL>/manuscript-desk/email-automation` 返回 `"available": true`。
-  - [ ] 标准会话能拿到 `mail_assistant` 工具（见「邮件助手前置条件」）。
-  - [ ] 插件的 `account` 与要扫描的 Thunderbird 账号一致。
-  - [ ] 稿件库路径与 `session_cwd` 配置正确，新会话能够写入报告。
-  - [ ] DSH 自动化任务中存在「审稿工作台 · 邮件整理」任务，且 active/paused 状态符合预期。
-  - [ ] 手动运行一次能创建会话并写入 `<稿件库>/邮件整理/YYYY-MM-DD_HHmm.md`，报告无工具错误才算通过。
+```sh
+git clone https://github.com/Sprinkler126/dsh-manuscript-desk.git
+cd dsh-manuscript-desk
+git rev-parse HEAD
+node desk-check.mjs
+```
 
-任何情况下不要把邮箱授权码、密码放进提示词、报告、仓库或对话。
+在执行前确认来源可信。Node.js 20+ 可运行预检，无需 npm install、前端构建或模型密钥。预检在临时目录模拟宿主，核对插件加载、工具、业务技能、看板和邮件默认值。已有插件或离线包可直接从根目录执行最后一行。没有独立 Node 时可通过 DSH 界面安装，注明缺少预检。离线包包含插件源码，不包含 DSH 宿主和可选的第三方服务。
 
-## 部署顺序
+1. 确认目标 profile、旧版本与实际稿件库，升级先看下节。插件在宿主内运行，会影响该 profile 下的会话。
+2. 使用 DSH `plugin_manager`，传入预检输出中的 `plugin_manager` 对象。示例中的路径请换成本机真实绝对路径。没有工具时在「插件 → 添加插件」选择同一目录。不要手改 profile 文件或在其中运行包管理器。遇到等待审批或构建脚本提示时，报告原始状态，不代替用户授权。
 
-先验证本地看板。只需要按稿号归档时，接入[宿主 Thunderbird MCP](THUNDERBIRD.md)，通过两次同步验收后即可结束。仅需只读 INBOX 整理时跳过宿主行，配置 mail 预设和调度服务。两种功能都需要时分别验证。项目结构见[模块说明](ARCHITECTURE.md)。
+```json
+{"action":"install_bundle","target":"D:/DSH-plugins/dsh-manuscript-desk"}
+```
 
-## 1. 安装插件包
+3. 在插件页或通过 `list_bundles`、`list_plugins` 核对包名、版本及 manuscript-desk 行已激活。按宿主提示重载，新开会话确认 `ms_list`、`ms_get` 可见。打开「审稿工作台」，检查每日待办和整理邮件设置。空库没有卡片也是正常的。
+4. 可选只读检查：运行 `node desk-check.mjs --live http://127.0.0.1:端口`，替换为实际本机 Web 源地址。只 GET 看板和匹配设置，在内存中验证响应，不打印稿件或触发整理。401、403、登录跳转请改用已认证界面。404 时核对地址、插件行和 Web 服务。检查通过只证明接口可用，版本以目标 profile 为准。
 
-1. 克隆仓库。最后一步用于本机验证，需要 Node.js 20+，未安装 Node 时可跳过测试，直接使用 DSH 加载插件目录。无需 npm install。
+**到此即可交付基础版。** 报告来源提交、版本、插件目录、实际完成的预检、激活与验收结果。区分“准备好目录”和“目标机已运行”。
 
-   ```sh
-   git clone https://github.com/Sprinkler126/dsh-manuscript-desk.git
-   cd dsh-manuscript-desk
-   npm test
-   ```
+## 持续更新、迁移与回退
 
-2. 如果当前 Agent 有 `plugin_manager` 工具，用本地绝对路径安装：
+- 更新前记录旧提交和 profile 配置，单独备份稿件库。检查 `git status --short` 和 `git remote -v`。干净的官方 main 分支可运行 `git pull --ff-only`，再执行 `npm test`、预检、重新安装并验收。离线版用新版本独立目录。不要假定修改源码后 DSH 自动更新。
+- 有本地修改时保留原目录，另取新副本。开发迭代在独立分支、临时稿件库和测试 profile 进行，避免同时启用 @local 版和公开版。回退时用之前保存的旧包重新安装并验收；数据恢复单独确认。
+- 稿件库放在仓库外。迁移保留 Manuscripts、设置、人工归属 mail-review.json、分析及报告。先核对旧机定时任务。不要直接迁移凭据、锁和 email-automation.json。mail-rules.json 包含 AI、每日匹配及运行记录，换机时先只迁移通配符，重新确认账号和时间。原地升级时已启用的每日匹配可能继续执行，AI 关闭时插件会尝试暂停本库旧的受管 AI 任务。核对 DSH 自动化列表。
+- 开发者可用 `npm pack` 导出允许分发的文件。解压后在 package 目录复跑 `node desk-check.mjs`。不要把实际稿件库、个人账号或本机配置加入仓库。
 
-   ```json
-   {
-     "action": "install_bundle",
-     "target": "D:\\path\\to\\dsh-manuscript-desk"
-   }
-   ```
+## 配置与可选功能
 
-   只有已发布 npm 包时才使用包名 `dsh-manuscript-desk` 或 tarball。不要手工复制到 profile，不要手工改 profile 的 `package.json` / `cordis.patch.yml`。
+全新库默认关闭每日匹配、自动归档和 AI 增强。已有配置保持原值。仅需看板、提醒、审稿清单、话术和轮次时无需额外服务。Chrome 扩展可单独使用，见 [中文说明](../README.zh.md)。
 
-3. 如果没有 `plugin_manager`，把本地目录告诉用户，请用户在 **插件 → 添加插件**（Plugins → Add plugin）中选择该目录并启用。不要为了获得工具去改 preset。
+**普通邮件匹配** 只需[宿主 Thunderbird MCP](THUNDERBIRD.md)，按账号核对后使用「整理邮件 → 预览匹配」。可设置 MDPI 通配符。预览不写入，正式执行会写入本地关联。每日匹配使用主机时间，DSH 需在线。移动来信、创建文件夹和每日运行都要单独确认。无需配置 mail_assistant 或 schedule。
 
-4. 确认插件行 `include:manuscript-desk` / 模块 `dsh-manuscript-desk` 为 active，然后打开工作台或请求：
-
-   ```text
-   GET <DSH_WEB_URL>/manuscript-desk/board
-   ```
-
-   返回 404 说明插件或 Web 路由未生效；返回 401 说明需要浏览器会话认证，改用 UI 或已认证会话验证，不要寻找 token。
+**可选 AI 增强** 仅在明确要求时按下文接入并在「整理邮件」启用、保存、打开 AI 增强整理。AI 会话可能使用云端模型，先核对资料共享范围。后文的 AI 定时验收仅适用于此选项。
 
 无配置时的默认值：
 
@@ -99,7 +88,7 @@ DSH_MANUSCRIPT_DESK_ACCOUNT="account1" \
 dsh
 ```
 
-稿件库会在首次使用时创建。想直接看示例，把 `examples/Manuscript Desk` 复制到配置的稿件库路径。
+稿件库会在首次使用时创建。想直接看示例，把 `examples/Manuscript Desk` 复制到独立的空测试库。
 
 ## 2. 选择邮箱账号
 
@@ -113,7 +102,7 @@ dsh
 
 ## 邮件助手前置条件
 
-工作台的「📬 整理邮件」不直接读 IMAP。它会新建一个标准会话，由主会话委派给 `mail_assistant`。因此：
+只有「打开 AI 增强整理」使用以下会话流程。它会新建一个标准会话，由主会话委派给 `mail_assistant`。因此：
 
 1. DSH 中需要一个 `mail` preset，内含 Thunderbird MCP 客户端和读取/搜索工具。可直接修改 [`examples/cordis.mail-assistant.example.yml`](../examples/cordis.mail-assistant.example.yml) 中的占位路径、Thunderbird profile 路径与账号。
 2. 标准会话需要能使用名为 `mail_assistant` 的工具。示例通过 `@deepseek-ai/dsh-tool-subagent` 挂载（`provider: spawn`、`agentPreset: mail`、`maxDepth: 1`）。
@@ -132,14 +121,14 @@ dsh
 - 如果 `root` 指向会话工作区之外，设置 `session_cwd` 为包含稿件库的目录，否则报告写入会失败或需要更宽权限。
 - 插件的 `ms_*` 工具由 Host 进程直接写文件，但报告由新会话的文件工具写；不要依赖 Host 权限绕过会话沙箱。
 
-## 4. 创建并验证定时任务
+## 4. 可选 AI 定时任务与验收
 
 **不要用通用 `schedule_create` 手工创建这个任务。** 工作台拥有专用提示词、唯一标记和状态文件；通过工作台创建才能保证 prompt、target、session 目录和任务 ID 记录一致。
 
 ### 方式 A：工作台界面
 
 1. 打开侧边栏 **审稿工作台**。
-2. 点击 **📬 整理邮件**。
+2. 点击 **📬 整理邮件**，启用 AI 增强整理并保存，打开 **AI 增强整理**。
 3. 设置时间和时区，勾选 **每天自动整理**，点击 **保存定时设置**。
 4. 可再点击 **立即整理一次** 实测；成功后会出现 **打开整理会话**。
 5. 任务会显示在 DSH 的 **自动化任务** 页面，标题为 **审稿工作台 · 邮件整理**。

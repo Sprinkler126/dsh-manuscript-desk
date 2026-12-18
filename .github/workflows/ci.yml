@@ -18,9 +18,20 @@ jobs:
           bundle=$(npm pack --silent)
           tar -xzf "$bundle" -C "$RUNNER_TEMP"
           cd "$RUNNER_TEMP/package"
-          node -e "import('./index.js')"
+          node desk-check.mjs
           node test/manifest-regression.mjs
           node test/classify-test.mjs
           node test/routes-regression.mjs
           node test/analysis-regression.mjs
           node test/editor-regression.mjs
+          node test/mail-rules-regression.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dsh-manuscript-desk
+          path: ${{ runner.temp }}/package/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: install-manuscript-desk
+          path: skills/install-manuscript-desk/
+          if-no-files-found: error

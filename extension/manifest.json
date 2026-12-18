@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AE Helper · 作者沟通",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "description": "点击复制英文话术，支持作者答疑、材料合并、收藏和工作台模板导入。",
   "action": {"default_title":"AE 快捷话术","default_popup":"popup.html"},
   "commands": {"_execute_action":{"suggested_key":{"default":"Alt+Shift+Q"}}}

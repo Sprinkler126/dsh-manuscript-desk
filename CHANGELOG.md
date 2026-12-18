@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23.1
+
+- Ship a separate deployment skill, isolated preflight, read-only loopback checks and CI artifacts for local installations. Refresh setup, upgrade and rollback guidance.
+
 ## 1.23.0
 
 - Preview and organize INBOX headers using manuscript IDs and configurable MDPI-style patterns. Group new manuscripts for confirmation and support daily matching. AI organization is now opt-in.

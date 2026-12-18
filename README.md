@@ -4,9 +4,15 @@
 
 > The UI is currently Chinese-first, with English and Chinese plugin metadata. The code has no build step and no runtime npm dependencies.
 
-**Deploying with an AI agent?** Follow the step-by-step [Agent deployment playbook](docs/AGENT_DEPLOY.md) (also available in [中文](docs/AGENT_DEPLOY.zh.md)); it covers installation, `mail_assistant`/Thunderbird setup, DSH Automation scheduling and verification.
+## Install with a DSH agent
 
-## Version 1.19
+> Install https://github.com/Sprinkler126/dsh-manuscript-desk from a persistent local checkout. Follow skills/install-manuscript-desk/SKILL.md, preserve data and verify activation. Keep optional mail and AI off for a new installation.
+
+[Portable installer skill](skills/install-manuscript-desk/SKILL.md) · [Installation and offline packages](docs/AGENT_DEPLOY.md) · [中文](docs/AGENT_DEPLOY.zh.md)
+
+Run `node desk-check.mjs` in a trusted checkout for a temporary preflight and exact DSH installation arguments. The plugin loads its own editorial skill. Current features include per-day task filters, recurring reminders, author communication templates, a copy-only Chromium extension and subject-based mail rules. AI mail organization is opt-in.
+
+## Editorial workflow
 
 [Editor and AI operations guide](docs/EDITOR_GUIDE.md) · [Deployment and upgrade](docs/AGENT_DEPLOY.md)
 

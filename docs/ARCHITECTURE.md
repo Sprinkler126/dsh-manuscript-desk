@@ -15,6 +15,9 @@
 | mail.js | 按稿件批量导入、同一稿件库内的 Message-ID 归属、待确认队列、关联与解除 |
 | analysis-search.js | 核对本稿关联、账号、回复链及往来邮箱，筛选可补查的邮件头 |
 | analysis.js | 单稿会话、来信匹配、变更校验和按稿号保存的处理记录 |
+| desk-check.mjs、skills/install-manuscript-desk/ | 临时库预检、本机接口验证、智能体安装流程 |
+| ae.js、phrases.js、extension/ | 初审清单、作者沟通、话术和浏览器复制 |
+| mail-rules.js | 收件箱主题匹配、可配置通配符、每日匹配和归档 |
 | mail-task.js | 定时任务标记、时间、委派 mail_assistant 的会话提示词 |
 | examples/、docs/、test/ | 脱敏示例、部署与运维说明、隔离测试 |
 
@@ -30,7 +33,8 @@ GET /manuscript-desk/board 读取稿件列表，overview 计算每篇的回稿�
 同步邮件 → POST /sync → mail.js 的 syncMailbox → thunderbird.js → DSH 宿主 Thunderbird MCP
          → syncFolders → mail.js → 稿件 Markdown / mail-review.json
 
-整理邮件 → POST /email-automation → DSH schedule → 新会话
+按稿号整理 → POST /mail-rules → 宿主 MCP 读取 INBOX 邮件头 → 预览或本地关联及可选归档
+AI 增强整理 → POST /email-automation → DSH schedule → 新会话
          → ms_list / ms_get → mail_assistant → mail 预设 Thunderbird MCP
          → ms_file_email（可选宿主 MOVE）/ ms_attach_email / ms_queue_email → 本地关联或待确认 + Markdown 报告
 

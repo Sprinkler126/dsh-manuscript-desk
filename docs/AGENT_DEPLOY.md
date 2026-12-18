@@ -1,59 +1,47 @@
-# Agent deployment playbook
+# Local DSH deployment
 
-This guide is for an AI agent (or a human administrator) asked to install **dsh-manuscript-desk** on another DSH instance and to enable its scheduled email-organization workflow. It assumes DSH with the plugin manager and a standard Web configuration. The package has no build step and no runtime npm dependencies.
+[Installer skill](../skills/install-manuscript-desk/SKILL.md) · [中文](AGENT_DEPLOY.zh.md) · [Changelog](../CHANGELOG.md)
 
-Validated against DSH `0.2.2-rc.5` (Windows Desktop). UI labels below use the Chinese DSH labels where known; English labels are given in parentheses.
+> Install or upgrade https://github.com/Sprinkler126/dsh-manuscript-desk in this DSH profile. Follow skills/install-manuscript-desk/SKILL.md. Preserve existing data and settings. Verify the local workbench and report the version, installation directory and checks. Leave mail, AI and scheduling off for a new installation.
 
-## Upgrade to 1.19
+The plugin bundle provides the UI, routes and tools. It loads the editorial workflow from root `skill.md`. An agent can read the installer directly or import the separate install-manuscript-desk skill. The skill alone supplies instructions.
 
-Pause the old schedule and back up the vault. Keep Manuscripts/, settings.json, mail-review.json and mail-analysis/. Do not migrate automation task IDs, credentials or lock files. Reload one copy of the plugin. Run npm test in the checkout, then verify that ms_get returns revision, round, actions and reviewer IDs. Follow the [editor guide](EDITOR_GUIDE.md) for a preview without writing. Legacy status-only calls need updating.
+## 1. Install and verify
 
-Basic status tools require no mailbox. For analysis expose get_email, search_live_email and list_accounts in the host MCP. Allow ms_analysis_input, ms_analysis_search and ms_analysis_submit in new standard sessions. Re-save existing schedules to refresh English classification rules. Keep the assistant read-only.
+Keep an MIT source checkout on the DSH host in a persistent workspace outside the profile and vault. Inspect the source before running code.
 
-## Outcome checklist
+```sh
+git clone https://github.com/Sprinkler126/dsh-manuscript-desk.git
+cd dsh-manuscript-desk
+git rev-parse HEAD
+node desk-check.mjs
+```
 
-Do not stop after installation. Confirm every applicable item:
+For offline transfer, extract the dsh-manuscript-desk artifact from a successful [CI run](https://github.com/Sprinkler126/dsh-manuscript-desk/actions/workflows/ci.yml) or extract `npm pack` output and select its package directory. The separate install-manuscript-desk artifact goes in a directory of that name. Bring your own DSH host. Node 20+ runs the preflight in a temporary vault with simulated host services. No npm install, build or mailbox is needed. If standalone Node is unavailable, report the skipped preflight and verify in DSH.
 
-- [ ] Bundle is installed and the plugin row `include:manuscript-desk` is active.
-- [ ] `GET <DSH_WEB_URL>/manuscript-desk/board` returns `{"ok":true,...}`.
-- [ ] If email organization is requested:
-  - [ ] DSH exposes the `schedule` service; `GET <DSH_WEB_URL>/manuscript-desk/email-automation` has `"available": true`.
-  - [ ] Standard sessions have the `mail_assistant` tool (see [Mail assistant prerequisites](#mail-assistant-prerequisites)).
-  - [ ] The plugin's `account` matches the Thunderbird account that should be scanned.
-  - [ ] The vault path and `session_cwd` are set so the new session can write reports.
-  - [ ] A **review desk email organizer** task exists in DSH Automation and is in the intended active/paused state.
-  - [ ] A test run creates a session and writes `<vault>/邮件整理/YYYY-MM-DD_HHmm.md` (or records a clear tool error in that report).
+1. Check the target profile and any previous version first. DSH loads plugin code in the host for the whole profile. Pass just the returned `plugin_manager` object to the DSH tool of that name, substituting the actual absolute directory in this example.
 
-Never put mail credentials in prompts, reports, repository files, or this conversation.
+```json
+{"action":"install_bundle","target":"/opt/dsh-plugins/dsh-manuscript-desk"}
+```
 
-## 1. Install the bundle
+2. Without that tool use **Plugins → Add plugin** and select the bundle root. Preserve approvals and pending builds for user review. Never edit profile files or run a package manager in the profile.
+3. Verify the package version and active manuscript-desk row via Plugins or `list_bundles` and `list_plugins`. Reload as directed, open a fresh session and confirm ms_list and ms_get are available. Open the board, daily tasks and mail settings. An empty vault is valid.
+4. Optionally run `node desk-check.mjs --live http://127.0.0.1:PORT` with the actual local Web origin. It reads board and mail settings via GET without printing records. On login redirects or 401/403 use the authenticated UI. On 404 check the origin, active row and web service. Verify installed version separately.
 
-1. Clone the repository (or use a local checkout):
+**Stop here for local-only deployments.** Report source revision, version, directory, preflight, activation and actual checks separately.
 
-   ```sh
-   git clone https://github.com/Sprinkler126/dsh-manuscript-desk.git
-   ```
+## Upgrade, migration and rollback
 
-2. If you have the `plugin_manager` tool, install the bundle from its absolute directory path:
+Record the previous commit, bundle and settings. Back up the vault outside the checkout. Check `git remote -v` and `git status --short`. On a clean official main branch run `git pull --ff-only`, then `npm test`, preflight, reinstall and verify. Preserve local modifications by using a separate checkout. Develop in a branch with a test profile and disposable vault. Keep only one public or @local variant active. Roll back by reinstalling the saved previous bundle and verifying it. Restore data only with separate authorization.
 
-   ```json
-   {
-     "action": "install_bundle",
-     "target": "D:\\path\\to\\dsh-manuscript-desk"
-   }
-   ```
+For a new host retain manuscripts, settings, mail-review.json, analyses and reports. Review both schedules first. Leave credentials, locks and email-automation.json behind. Transfer only the desired patterns from mail-rules.json until account and scheduling are confirmed. On an in-place upgrade existing daily rules can run immediately when due. With AI off the plugin attempts to pause previously managed AI tasks for the vault. Verify their actual status.
 
-   Use the published package spec (`dsh-manuscript-desk` or an npm tarball) only if it has been published. Do not copy the package manually into the profile and do not edit the profile's `package.json` or `cordis.patch.yml` by hand.
+## Optional configuration
 
-3. If `plugin_manager` is unavailable, give the user the checkout path and ask them to use **插件 → 添加插件** (Plugins → Add plugin), selecting that directory, and enable the plugin. Do not try to change presets to obtain tools.
+A new vault defaults to no AI, no daily matching and no automatic filing. Local reminders, editorial checklists, templates and round history need no mail services. For subject matching use [read-only host MCP](THUNDERBIRD.md), verify the account and choose **整理邮件 → 预览匹配**. Daily matching runs on host local time while DSH is online. Obtain separate authorization for filing, folder creation or scheduling. This path does not require a mail agent or schedule service.
 
-4. Verify the plugin row is active. The row is `include:manuscript-desk` (module `dsh-manuscript-desk`). Then open the workbench in DSH or check:
-
-   ```text
-   GET <DSH_WEB_URL>/manuscript-desk/board
-   ```
-
-   A `404` means the plugin or its web routes are not active. A `401` means the local HTTP call needs the browser session; in that case verify through the UI or an authenticated session instead of searching for tokens.
+Only for explicitly requested AI features, review model data sharing and follow the optional AI sections below. Enable and save **启用 AI 增强整理** before opening **打开 AI 增强整理** or calling its automation API.
 
 The bundle defaults work without configuration:
 
@@ -105,12 +93,12 @@ Set the chosen id through the plugin's `account` config or `DSH_MANUSCRIPT_DESK_
 
 ## Mail assistant prerequisites
 
-The workbench's **📬 整理邮件** action does not read IMAP directly. It creates a standard session and asks that session to delegate to `mail_assistant`. Therefore:
+The optional **AI 增强整理** action uses a delegated mailbox scan. It creates a standard session and asks that session to delegate to `mail_assistant`. Therefore:
 
 1. A `mail` preset must exist with a Thunderbird MCP client and read/search tools. A ready-to-adapt example is [`examples/cordis.mail-assistant.example.yml`](../examples/cordis.mail-assistant.example.yml). Replace the placeholder executable path, Thunderbird profile path, and account id.
 2. A tool named `mail_assistant` must be available to standard sessions. The example mounts it with `@deepseek-ai/dsh-tool-subagent` (`provider: spawn`, `agentPreset: mail`, `maxDepth: 1`).
 3. In standard sessions the user should see `mail_assistant` but not the full `mcp__thunderbird__*` schema. This is the architecture the workflow prompt expects.
-4. The sample restricts Thunderbird MCP to a read-only tool list. Verify the preset dependencies are installed. Both immediate and scheduled INBOX organization require the DSH schedule service.
+4. The sample restricts Thunderbird MCP to a read-only tool list. Verify the preset dependencies are installed. Both immediate and scheduled AI organization require the DSH schedule service.
 
 ### Folder sync and machine setup
 
@@ -127,14 +115,14 @@ The organizer runs in a fresh standard session. Its file tools are confined to t
 - If you point `root` at a directory outside the session workspace, set `session_cwd` to a directory that contains the vault, or the report write will fail or require a wider permission.
 - The plugin's own `ms_*` tools write through the host process, but the report is written through the fresh session's file tools. Do not rely on host permissions to bypass the session sandbox.
 
-## 4. Create and verify the scheduled task
+## 4. Optional AI scheduling and verification
 
 **Do not create this task with the generic `schedule_create` agent tool by hand.** The workbench owns a specific prompt, a unique marker, and a state file. Creating a task through the workbench guarantees the right prompt, target, session directory, and task id bookkeeping.
 
 ### Option A — workbench UI
 
 1. Open **审稿工作台** in the sidebar.
-2. Click **📬 整理邮件**.
+2. Enable and save AI under **📬 整理邮件**, then open **AI 增强整理**.
 3. Set the time and timezone, enable **每天自动整理**, and click **保存定时设置**.
 4. Optionally click **立即整理一次** to verify the flow immediately. The modal then offers **打开整理会话** when the runtime can navigate to the new session.
 5. The task appears on DSH's **自动化任务** (Automation tasks) page under the title **审稿工作台 · 邮件整理**.
